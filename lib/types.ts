@@ -1,0 +1,95 @@
+// Shared types for the Plainsight pipeline.
+
+export type Status = "confirmed" | "unclear" | "missing";
+export type Category = "Scope" | "Time" | "Money" | "Content" | "Platform" | "Style";
+export type DecisionId = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
+export type Source = "rules" | "ai";
+export type Mode = "ai" | "ai-fallback" | "rules";
+
+/** A phrase found in the request text, with its exact position. */
+export interface Receipt {
+  quote: string; // copied from the request text, never generated
+  start: number;
+  end: number;
+  sentence: number; // 1-based sentence index
+  match: "exact" | "approximate";
+}
+
+/** One requirement-like item shown to the user. */
+export interface Item {
+  id: string;
+  decision: DecisionId | null; // null = context item (e.g. who the client is)
+  label: string; // field name, e.g. "Page", "Deadline"
+  value: string; // copied from the receipt quote (G1)
+  status: Exclude<Status, "missing">;
+  receipts: Receipt[];
+  reasons: string[]; // why this label, in plain words
+  source: Source;
+  edited?: { value: string; at: string };
+}
+
+/** A checklist decision with nothing in the request. */
+export interface Gap {
+  id: string;
+  decision: DecisionId;
+  label: string;
+  note: string;
+  checkedBy: Mode; // in rules-only mode a gap is "not checked by AI"
+}
+
+export interface Question {
+  id: string;
+  text: string;
+  decision: DecisionId;
+  status: Exclude<Status, "confirmed">;
+  impact: number;
+  uncertainty: number;
+  score: number;
+  category: Category;
+  basis: string; // the quote or the missing decision it comes from
+  itemId?: string;
+}
+
+export interface Coverage {
+  answered: number;
+  unclear: number;
+  missing: number;
+  byDecision: Record<number, Status>;
+}
+
+export interface DroppedProposal {
+  label: string;
+  value: string;
+  quote: string;
+  reason: string;
+}
+
+export interface Review {
+  id: string;
+  createdAt: string;
+  title: string;
+  text: string; // the text that was analysed (masked if masking was on)
+  masked: boolean;
+  maskedCount: number;
+  wordCount: number;
+  sentences: string[];
+  mode: Mode;
+  model: string | null;
+  items: Item[];
+  gaps: Gap[];
+  questions: Question[];
+  coverage: Coverage;
+  dropped: DroppedProposal[];
+  proposedByAi: number;
+  notes: string[];
+}
+
+/** What the extractor (rules or AI) proposes before the Receipt Check. */
+export interface Proposal {
+  decision: DecisionId | null;
+  label: string;
+  value: string;
+  quote: string;
+  hedged?: boolean;
+  source: Source;
+}

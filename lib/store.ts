@@ -1,0 +1,59 @@
+"use client";
+// Browser-only storage. No account, no database.
+import type { Review } from "./types";
+
+const REVIEWS = "plainsight.reviews.v1";
+const SETTINGS = "plainsight.settings.v1";
+const SELECTION = "plainsight.selection.v1";
+
+export interface Settings {
+  mask: boolean;
+  mode: "auto" | "rules";
+}
+export const DEFAULT_SETTINGS: Settings = { mask: true, mode: "auto" };
+
+function read<T>(k: string, fallback: T): T {
+  try {
+    const v = localStorage.getItem(k);
+    return v ? (JSON.parse(v) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+function write(k: string, v: unknown) {
+  try {
+    localStorage.setItem(k, JSON.stringify(v));
+    window.dispatchEvent(new Event("plainsight:store"));
+  } catch {
+    /* storage full or blocked: keep working in memory */
+  }
+}
+
+export const getReviews = () => read<Review[]>(REVIEWS, []);
+export const getReview = (id: string) => getReviews().find((r) => r.id === id) ?? null;
+export function saveReview(r: Review) {
+  const all = getReviews().filter((x) => x.id !== r.id);
+  write(REVIEWS, [r, ...all].slice(0, 50));
+}
+export const deleteReview = (id: string) => write(REVIEWS, getReviews().filter((r) => r.id !== id));
+export const clearReviews = () => write(REVIEWS, []);
+export const getSettings = () => ({ ...DEFAULT_SETTINGS, ...read<Partial<Settings>>(SETTINGS, {}) });
+export const saveSettings = (s: Settings) => write(SETTINGS, s);
+export function clearAll() {
+  try {
+    localStorage.removeItem(REVIEWS);
+    localStorage.removeItem(SETTINGS);
+    localStorage.removeItem(SELECTION);
+    window.dispatchEvent(new Event("plainsight:store"));
+  } catch {
+    /* ignore */
+  }
+}
+export function getSelection(id: string): string[] | null {
+  return read<Record<string, string[]>>(SELECTION, {})[id] ?? null;
+}
+export function saveSelection(id: string, ids: string[]) {
+  const all = read<Record<string, string[]>>(SELECTION, {});
+  all[id] = ids;
+  write(SELECTION, all);
+}
