@@ -69,7 +69,7 @@ function clauseAt(text: string, pos: number): { text: string; start: number } {
   return { text: s.text.replace(/[.!?]+$/, ""), start: s.start };
 }
 
-const DELIVERABLE = /\b(e-?commerce (?:website|site|store)|online (?:store|shop)|shopify store|landing page|web ?app(?:lication)?|mobile app|android app|ios app|website|web site|webpage|dashboard|portal|chatbot|logo design|new logo|brand identity|app)\b/gi;
+const DELIVERABLE = /\b(e-?commerce (?:website|site|store)|online (?:store|shop)|shopify store|landing page|web ?app(?:lication)?|mobile app|android app|ios app|website|web site|webpage|dashboard|portal|chatbot|logo design|new logo|brand identity|app)\b|\b(?:make|design|create|need|want)\s+(?:me\s+)?(?:a|an|our|my)\s+(?:new\s+)?(logo)\b/gi;
 
 const PAGE_NAMES = "home|landing|menu|about(?: us)?|contact(?: us)?|services?|gallery|blog|pricing|faq|shop|products?|checkout|login|team|careers|portfolio|testimonials|booking|events?|order";
 const PAGE = new RegExp(`\\b(?:(?:a|an|the|our|one)\\s+)?(${PAGE_NAMES})\\s+(?:page|screen)s?\\b`, "gi");
@@ -77,13 +77,14 @@ const PAGE_LIST = new RegExp(`\\b((?:(?:${PAGE_NAMES}),\\s*)*(?:${PAGE_NAMES})\\
 const PAGE_COUNT = /\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten)[- ](?:page|screen)s?\b/gi;
 const PAGE_VAGUE = /\b(?:a few|some|several|multiple|many|a couple of|few)\s+(?:pages|screens)\b/gi;
 
-const FEATURE = /\b(?:(?:a|an|the|some)\s+)?(contact form|enquiry form|inquiry form|appointment booking|booking system|bookings?|online (?:orders?|ordering|payments?|booking)|payment gateway|payments?|shopping cart|cart|user accounts?|login|sign[- ]?up|search|live chat|chat|newsletter(?: signup)?|reviews|admin panel|inventory|notifications?|whatsapp (?:button|integration|chat)|google maps?|multi[- ]?language|blog)(?!\s+(?:page|screen))\b/gi;
+const FEATURE = /\b(?:(?:a|an|the|some)\s+)?(contact form|enquiry form|inquiry form|appointment booking|booking system|book (?:classes|appointments|tables|slots|sessions)|bookings?|online (?:orders?|ordering|payments?|booking)|pay online|payment gateway|payments?|shopping cart|cart|user accounts?|login|sign[- ]?up|search|live chat|chat|newsletter(?: signup)?|reviews|admin panel|inventory|notifications?|whatsapp (?:button|integration|chat)|google maps?|multi[- ]?language|blog)(?!\s+(?:page|screen))\b/gi;
 
-const ASSET_FROM_CLIENT = /\b((?:we|i)(?:'ll|’ll| will| can| shall|'d|’d| would| already)?\s+(?:send|share|provide|give|supply|write|handle|take|have)\b[^.,;!?\n]{0,40}?\b(logo|brand ?kit|photos?|images|pictures|content|text|copy|menu|prices|videos?|product details))\b/gi;
+const ASSET_FROM_CLIENT = /\b((?:we|i)(?:'ll|’ll| will| can| shall|'d|’d| would| already)?\s+(?:send|share|provide|give|supply|write|handle|take|have)\b[^.,;!?\n]{0,40}?\b(logo|brand ?kit|photos?|images|pictures|content|text|copy|menu|prices|videos?|product details|descriptions?))\b/gi;
+const ASSET_NOUN_FIRST = /\b((content|text|copy|photos?|images|pictures|logo|descriptions?)\s+(?:we|i)(?:'ll|’ll| will| can| shall)?\s+(?:send|share|provide|give|supply|write)\b(?:[^.,;!?\n]{0,20}?\blater\b)?)/gi;
 const ASSET_FROM_YOU = /\b(you(?:'ll|’ll| will| can| should| need to| have to)?\s+(?:write|create|provide|handle|source|take|arrange|prepare)\b[^.,;!?\n]{0,30}?\b(content|text|copy|photos?|images|pictures|logo))\b/gi;
-export const CONTENT_NOUN = /\b(content|text|copy|photos?|images|pictures|menu|prices|videos?|product details)\b/i;
+export const CONTENT_NOUN = /\b(content|text|copy|photos?|images|pictures|menu|prices|videos?|product details|descriptions?)\b/i;
 
-const DEADLINE_RELATIVE = /\b((?:by|before|within|in|until|till)\s+)?(next week|this week|next month|this month|end of (?:the )?(?:week|month|year)|(?:\d+|one|two|three|four|a couple of)\s+(?:days?|weeks?|months?)|(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)|diwali|christmas|new year)\b/gi;
+const DEADLINE_RELATIVE = /\b(?:(?:by|before|until|till)\s+)?(?:next week|this week|next month|this month|end of (?:the )?(?:week|month|year))\b|\b(?:by|before|within|in|until|till)\s+(?:(?:\d+|one|two|three|four|a couple of)\s+(?:days?|weeks?|months?)|(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)|diwali|christmas|new year)\b/gi;
 const DEADLINE_DATE = new RegExp(`\\b(?:(?:by|before|on|until|till)\\s+)?${CALENDAR_DATE.source}`, "gi");
 const DEADLINE_GENERIC = /\b(asap|as soon as possible|urgently|urgent|quickly|right away|immediately|soon)\b/gi;
 
@@ -126,13 +127,14 @@ export function rulesExtract(text: string): Proposal[] {
   // 1 Deliverable
   const seenDeliv = new Set<string>();
   for (const h of findAll(DELIVERABLE, text)) {
+    h.value = h.value.replace(/^(?:make|design|create|need|want)\s+(?:me\s+)?(?:a|an|our|my)\s+(?:new\s+)?/i, "");
     const v = h.value.toLowerCase().replace("web site", "website");
     if (v === "app" && seenDeliv.size > 0) continue;
     if (seenDeliv.has(v)) continue;
     // "landing page" listed as a page in a list of pages is still a deliverable here
     seenDeliv.add(v);
     const { hedged, clause } = hedgedAt(text, h.start);
-    propose(out, 1, "Deliverable", h.value, hedged ? clause : h.quote, hedged);
+    propose(out, 1, "Deliverable", h.value, hedged ? clause : h.value === "logo" ? h.quote.replace(/^(?:make|design|create|need|want)\s+(?:me\s+)?/i, "") : h.quote, hedged);
   }
 
   // 2 Pages
@@ -163,6 +165,10 @@ export function rulesExtract(text: string): Proposal[] {
     const { hedged } = hedgedAt(text, h.start);
     propose(out, 4, "Asset from client", h.value, h.quote, hedged);
   }
+  for (const h of findAll(ASSET_NOUN_FIRST, text, 2, 1)) {
+    const { hedged } = hedgedAt(text, h.start);
+    propose(out, 4, "Asset from client", h.value, h.quote, hedged || /later/i.test(h.quote));
+  }
   for (const h of findAll(ASSET_FROM_YOU, text, 2, 1)) {
     const { hedged } = hedgedAt(text, h.start);
     propose(out, 4, "Asset from you", h.value, h.quote, hedged);
@@ -171,13 +177,17 @@ export function rulesExtract(text: string): Proposal[] {
   // 5 Design direction — vague style words become one item; references confirm it
   const styleHits = [...findAll(/\b(modern|simple|clean|minimal(?:ist)?|elegant|professional|attractive|beautiful|sleek|premium|fresh|stylish|trendy|catchy|eye-catching|classy|luxurious|fancy|vibrant|colou?rful|good-looking|aesthetic)\b(?!\s+(?:photos?|images|pictures))/gi, text)];
   for (const h of styleHits) propose(out, 5, "Design direction", h.value, h.quote);
-  for (const h of findAll(/\b(?:looks?|feel|style|design|something)\s+(like\s+(?:https?:\/\/\S+|[\w-]+\.(?:com|in|co|org|io)\S*|[A-Z][\w&'.-]+(?:\s[A-Z][\w&'.-]+)?)|similar to\s+\S+)/g, text, 1, 1)) {
+  for (const h of findAll(/\b(?:[Ll]ooks?|[Ll]ook|[Ff]eel|[Ss]tyle|[Dd]esign|[Ss]omething)\s+(like\s+(?:https?:\/\/\S+|[\w-]+\.(?:com|in|co|org|io)\S*|[A-Z][\w&'.-]+(?:\s[A-Z][\w&'.-]+)?)|similar to\s+\S+)/g, text, 1, 1)) {
     propose(out, 5, "Design reference", h.value.replace(/[.,;]+$/, ""), h.quote.replace(/[.,;]+$/, ""));
+  }
+
+  for (const h of findAll(/\b(colou?rs?\s*(?:are|is|:|should be|like)?\s*((?:blue|green|red|white|black|yellow|orange|purple|pink|brown|beige|gold|grey|gray|pastel|navy|maroon)(?:\s*(?:,|and|&)\s*(?:blue|green|red|white|black|yellow|orange|purple|pink|brown|beige|gold|grey|gray|pastel|navy|maroon))*))/gi, text, 2, 1)) {
+    propose(out, 5, "Design reference", h.value, h.quote);
   }
 
   // 6 Deadline — keep only the most specific phrase
   const dDate = [...findAll(DEADLINE_DATE, text)];
-  const dRel = [...findAll(DEADLINE_RELATIVE, text)].filter((h) => !/^(in|within)\s/i.test(h.quote) || /\b(days?|weeks?|months?)\b/i.test(h.quote));
+  const dRel = [...findAll(DEADLINE_RELATIVE, text)];
   const dGen = [...findAll(DEADLINE_GENERIC, text)];
   const dl = dDate[0] ?? dRel[0] ?? dGen[0];
   if (dl) {
@@ -201,8 +211,9 @@ export function rulesExtract(text: string): Proposal[] {
   // 8 Hosting & domain
   for (const h of findAll(HOSTING, text)) {
     const c = clauseAt(text, h.start);
-    const owned = /\b(we|i)\s+(already\s+)?(have|own|bought|purchased)\b|\byou\s+(will|can|should)\s+(buy|arrange|set ?up|handle)\b/i.test(c.text);
-    propose(out, 8, "Hosting & domain", h.value, c.text, !owned);
+    const sent = segment(text).find((x) => h.start >= x.start && h.start < x.end)?.text ?? c.text;
+    const owned = /\b(we|i)\s+(already\s+)?(have|own|bought|purchased)\b|\byou\s+(will|can|should)\s+(buy|arrange|set (?:it )?up|handle)\b/i.test(sent);
+    propose(out, 8, "Hosting & domain", h.value, owned ? sent.replace(/[.!?]+$/, "") : c.text, !owned);
     break;
   }
 

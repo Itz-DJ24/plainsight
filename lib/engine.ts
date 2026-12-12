@@ -142,7 +142,8 @@ export function runEngine(input: EngineInput): Review {
     checkedBy: mode,
   }));
 
-  const questions = buildQuestions(items, gaps, { hasMenu });
+  const isApp = items.some((i) => i.decision === 1 && /\bapp\b/i.test(i.value)) && !items.some((i) => i.decision === 1 && /site|page/i.test(i.value));
+  const questions = buildQuestions(items, gaps, { hasMenu, isApp });
 
   const client = items.find((i) => i.decision === null && i.label === "Client");
   const deliverable = items.find((i) => i.decision === 1);
@@ -201,10 +202,10 @@ function gapNote(d: DecisionId, hasLogo: boolean): string {
   }
 }
 
-function missingQuestion(d: DecisionId, ctx: { hasMenu: boolean }): string {
+function missingQuestion(d: DecisionId, ctx: { hasMenu: boolean; isApp?: boolean }): string {
   switch (d) {
     case 1: return "What exactly should be built — a website, an app, or something else?";
-    case 2: return "How many pages do you need, and which ones?";
+    case 2: return ctx.isApp ? "Which screens does the app need?" : "How many pages do you need, and which ones?";
     case 3: return "Which features must the first version have?";
     case 4: return ctx.hasMenu ? "Who will provide the menu text, prices and photos?" : "Who will provide the text and photos for each page?";
     case 5: return "Do you have a style in mind? 2–3 websites whose look you like would help.";
@@ -233,7 +234,7 @@ function unclearQuestion(i: Item): string {
   }
 }
 
-export function buildQuestions(items: Item[], gaps: Gap[], ctx: { hasMenu: boolean }): Question[] {
+export function buildQuestions(items: Item[], gaps: Gap[], ctx: { hasMenu: boolean; isApp?: boolean }): Question[] {
   const qs: Question[] = [];
   for (const i of items) {
     if (i.status !== "unclear" || i.decision === null) continue;

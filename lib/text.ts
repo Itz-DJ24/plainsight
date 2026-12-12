@@ -159,7 +159,7 @@ export function maskPersonal(text: string): { text: string; count: number } {
     return "[phone]";
   });
   t = t.replace(
-    /\b(my name is|i am|i'm|this is)\s+([A-Z][a-z]+(?:\s[A-Z][a-z]+)?)/g,
+    /\b([Mm]y name is|I am|I'm|I’m|[Tt]his is)\s+([A-Z][a-z]+(?:\s[A-Z][a-z]+)?)\b/g,
     (m, lead: string, name: string) => {
       // keep "I am a ..." / "This is a ..." — only capitalised names
       if (/^(A|An|The|We|It|In|On)$/.test(name.split(" ")[0])) return m;

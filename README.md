@@ -52,7 +52,7 @@ lib/ai.ts         Gemini → Groq proposal calls (JSON mode, Zod-validated)
 lib/pipeline.ts   mask → rules + AI → engine
 lib/compose.ts    brief Markdown, client message
 components/       app shell, steps, "Why this label?" panel
-tests/            20 tests: the deck's numbers, guarantees, Receipt Check, AI fallback
+tests/            25 tests: the deck's numbers, guarantees, Receipt Check, AI fallback
 ```
 
 ## Run locally
