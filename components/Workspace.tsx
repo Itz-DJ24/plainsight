@@ -384,6 +384,41 @@ function Column({ tone, n, sub, children }: { tone: Tone; n: number; sub: string
   );
 }
 
+
+function RequestText({ review, onSelect }: { review: Review; onSelect: (s: Selected) => void }) {
+  const marks = review.items
+    .flatMap((i) => i.receipts.map((r) => ({ r, i })))
+    .sort((a, b) => a.r.start - b.r.start);
+  const parts: React.ReactNode[] = [];
+  let pos = 0;
+  marks.forEach(({ r, i }, n) => {
+    if (r.start < pos) return; // skip overlaps
+    if (r.start > pos) parts.push(review.text.slice(pos, r.start));
+    parts.push(
+      <button
+        key={n}
+        type="button"
+        onClick={() => onSelect({ kind: "item", item: i })}
+        title={`${i.label}: ${i.status}`}
+        className={`cursor-pointer rounded border-0 px-0.5 py-px font-[inherit] text-[length:inherit] font-semibold ${i.status === "confirmed" ? "bg-ok-bg text-ok" : "bg-warn-bg text-warn"}`}
+      >
+        {review.text.slice(r.start, r.end)}
+      </button>,
+    );
+    pos = r.end;
+  });
+  if (pos < review.text.length) parts.push(review.text.slice(pos));
+  return (
+    <details className="group rounded-[14px] border border-line bg-white px-4 py-3 lg:rounded-2xl lg:px-[22px]" open>
+      <summary className="flex min-h-8 cursor-pointer list-none items-center justify-between gap-3 text-[13px] font-semibold text-muted">
+        <span className="flex items-center gap-2"><Eyebrow>Client request</Eyebrow>{review.masked && review.maskedCount > 0 && <span className="text-xs font-medium">· {review.maskedCount} personal detail{review.maskedCount > 1 ? "s" : ""} hidden</span>}</span>
+        <span className="flex items-center gap-1 text-xs">Click a highlight to see why<Icon name="chev" size={16} className="transition-transform group-open:rotate-180" /></span>
+      </summary>
+      <p className="m-0 mt-2 text-[15px] leading-[1.8] whitespace-pre-line text-ink">{parts}</p>
+    </details>
+  );
+}
+
 function ReviewStep({ review, onSelect }: { review: Review; onSelect: (s: Selected) => void }) {
   const [filter, setFilter] = useState<Tone>("unclear");
   const conf = review.items.filter((i) => i.status === "confirmed");
@@ -427,6 +462,8 @@ function ReviewStep({ review, onSelect }: { review: Review; onSelect: (s: Select
         <div className="hidden lg:block"><ReceiptLog review={review} /></div>
         <div className="hidden lg:block"><Link href={stepHref("brief", review.id)} className={btnClass("primary", "h-[46px]")}>Build brief <Icon name="arrow" size={17} strokeWidth={2} /></Link></div>
       </section>
+
+      <RequestText review={review} onSelect={onSelect} />
 
       {/* mobile filter */}
       <div role="group" aria-label="Filter items" className="flex gap-1.5 lg:hidden">
