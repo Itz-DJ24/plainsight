@@ -26,7 +26,7 @@ Team **HighXSociety** (Divjot Singh, Sanskriti Arya) built it for the TryHacking
 6. On **Brief**, see the **Quote helper** (set your own rates), then **Mark brief as agreed** and paste a new client message into the **Scope tracker**, for example *"Can we also add a blog page and online orders? And we need it by 10 December now."*
 7. On **Questions**, **Answer link** copies a page your client can fill in and send back on WhatsApp.
 
-Reviews and settings are saved in your browser only. There is no account and no database.
+Reviews and settings are saved in your browser only. There is no account. Two optional features (synced answers and a backup code) use a small database and stay off unless the server has one set up; see *Optional cloud* below.
 
 ## Features
 
@@ -46,6 +46,15 @@ Reviews and settings are saved in your browser only. There is no account and no 
 | Quote helper | Prices only the Confirmed items with your own rates (base, per page, per feature, hosting setup, support per month). Shows terms, *not included*, assumptions for Unclear items, *to confirm* for Missing ones, and budget vs estimate. Copy it or send it on WhatsApp. |
 | Scope tracker | Mark the brief as agreed, then paste any new client message. Each requirement is shown as **New** (not in the agreed scope), **Changed** (was X) or **Already in scope**, with a ready change-request message. |
 | Client answer link | `/answer#…`: the selected questions travel inside the link. The client types answers and sends them back by WhatsApp or copy, and you paste them into *Client replied?*. Nothing is stored on a server. Hinglish wording for Hinglish clients. |
+| **Proposal & invoice** (new) | `/proposal?id=`: a printable proposal built from the quote, with GST on/off and milestones (the last one absorbs rounding) |
+| **Sign-off link** (new) | `/agree#…`: the client reads the brief and taps *I agree*, which sends a message with a 6-character agreement code. Paste it back and Plainsight checks it matches this exact version, then marks the brief as agreed. A record, not a legal signature. |
+| **Voice notes & screenshots** (new) | *Add a voice note or screenshot* on the paste step. Gemini writes out the message (Claude is the backup for screenshots); the text goes into the box with a warning to check it, because every quote comes from that text. |
+| **Your own project types** (new) | History & settings → *Your project types*: start from a built-in type, choose decisions, reword questions. They appear in the Project type bar. |
+| **Learning from edits** (new) | When you correct a value, Plainsight remembers *old → new* for that decision and offers it next time. It never applies a correction by itself. Corrections can be forgotten or downloaded. |
+| **Browser extension** (new) | `extension/` (download from History & settings): select a client's message on any page, right-click → *Check with Plainsight*. Uses only the `contextMenus` permission; the text travels in the URL hash. |
+| **Hindi client message** (new) | Clients who write in Devanagari get the questions in Hindi; Hindi money and month words are read. |
+| **Synced answers** (optional) | With cloud on, the answer link gets a private id: the client taps *Send answers directly* and you tap *Get answers from the link*. |
+| **Backup code** (optional) | Move reviews to another device without an account: *Import .json* always works; with cloud on, *Back up* gives a private code to restore elsewhere. |
 | History & settings | Past reviews and versions, masking on/off, AI or rules-only |
 | Accessibility | Skip link, visible keyboard focus, Esc closes panels, Ctrl/Cmd + Enter submits the request, reply and scope check, and busy states on buttons |
 | Reliability | Rate limit (about 20 reviews per 10 minutes per client), input caps (6,000 characters), JSON and schema validation, migration of older saved reviews, AI → fallback → rules-only |
@@ -80,22 +89,32 @@ Next.js 15 (App Router) + React 19 + TypeScript + Tailwind CSS 4 · Zod · Vites
 ```
 app/api/review/route.ts  POST: request → review (template optional) · GET: health
 app/api/reply/route.ts   POST: previous version + client reply → next version
+app/api/transcribe/      POST: voice note / screenshot → text (Gemini, Claude backup for images)
+app/api/answers, backup/ optional cloud: synced answers, backup code (off without Supabase keys)
+app/agree/, proposal/    sign-off page, proposal page
 lib/text.ts              segmentation (incl. ।), normalisation, Receipt Check, masking, language detection
 lib/rules.ts             core extractor + English/Hinglish/Hindi lexicons
 lib/extras.ts            template-only decisions 11–20
 lib/templates.ts         the four templates and detection
 lib/engine.ts            labelling, merge rules, applyTemplate (coverage, gaps, questions), ranking
-lib/ai.ts                Gemini → Groq proposal calls (JSON mode, Zod-validated)
+lib/ai.ts                Gemini → Claude → Groq proposal calls (JSON mode, Zod-validated)
 lib/pipeline.ts          review() and reply()
 lib/compose.ts           brief Markdown, client message (English / Hinglish)
 lib/quote.ts             quote helper (priced lines, terms, budget check)
 lib/scope.ts             scope tracker comparison, client answer link encode/decode
-lib/store.ts             browser storage + migration
+lib/store.ts             browser storage + migration, custom types, corrections, backup
+lib/proposal.ts          proposal (GST, milestones)
+lib/signoff.ts           sign-off link and agreement code
+lib/learn.ts             learning from edits
+lib/transcribe.ts        voice note / screenshot transcription
+lib/cloud.ts             optional Supabase REST helper
+extension/               Chrome / Edge / Brave extension (Manifest V3)
+.github/workflows/ci.yml type check, tests and build on every push
 app/answer/               client-facing answer page
 components/Landing.tsx   home page with the in-browser playground
 lib/samples.ts           sample requests and the sample client reply
 components/              app shell, steps, template bar, version banner, reply panel, Why panel, quote/scope/share (Extras.tsx)
-tests/                   48 tests
+tests/                   61 tests
 ```
 
 ## Run locally
@@ -105,21 +124,24 @@ git clone https://github.com/Itz-DJ24/plainsight && cd plainsight
 npm install
 cp .env.example .env.local   # optional: add GEMINI_API_KEY / GROQ_API_KEY
 npm run dev                  # http://localhost:3000
-npm test                     # 48 tests
+npm test                     # 61 tests
 npm run lint                 # type check
 npm run build && npm start   # production build
 ```
 
-Without keys the app runs fully in rules-only mode. `AI_TIMEOUT_MS` (default 12000) caps how long a review waits for the model before finishing rules-only.
+Without keys the app runs fully in rules-only mode.
+
+**Optional cloud** (synced answers, backup code): run `docs/supabase.sql` in a Supabase project, then set `SUPABASE_URL` and `SUPABASE_SERVICE_KEY`. Only the server talks to the database; rows are found only by long random ids made in the browser. `AI_TIMEOUT_MS` (default 12000) caps how long a review waits for the model before finishing rules-only.
 
 ## Testing
 
-`npm test` runs 48 Vitest tests:
+`npm test` runs 61 Vitest tests (CI runs them, the type check and the build on every push):
 
 - **Engine and guarantees:** the bakery numbers (3/3/4, question scores), G1 and G2, approximate matches, dropped AI quotes, masking, AI fallback with a mocked `fetch` (Gemini → Claude → Groq → rules, with plain-language reasons)
 - **Variety:** app, e-commerce, logo, deadline vs support durations, hosting owner
 - **Round 3:** the answer loop (10/10 with reply receipts, *not in this version*, version 3, vague replies stay Unclear), templates (detection, logo/e-commerce rules, pure switching), Hinglish/Hindi (detection, same coverage as English, Devanagari digits)
 - **Robustness:** noisy, emoji-only, very long and HTML input
+- **Upgrades:** conflict flags for revisions and support, proposal (GST, milestones), Hindi message and Hindi money/months, custom project types, learning from edits, sign-off codes (match / other version / none), transcription chain with mocked models, optional cloud (off without keys, request shape, answer-link ids)
 - **Next-level features:** conflict flags (changed date and budget, unit price is not a budget), quote helper (money and duration parsing, only Confirmed items priced, excluded items not priced, budget difference), scope tracker (new, changed and covered rows), client answer link (round trip, answers become a reply that confirms decisions, broken links rejected)
 
 The app was also tested end to end in a browser at 1440 px and 390 px (demo → version 2 → brief → quote → agree → scope check; questions → answer link → client page → answers; template switch; Hinglish). There were no console errors.
@@ -127,9 +149,9 @@ The app was also tested end to end in a browser at 1440 px and 390 px (demo → 
 ## Roadmap
 
 1. Run the 20-request accuracy evaluation (targets: ≥85% decision accuracy, ≥95% support precision, 0 unquoted items).
-2. Gmail and WhatsApp Web extension: review a request where it arrives, without copy-paste.
-3. Optional sync, so answer links return answers automatically and briefs can be shared read-only (needs storage and consent).
-4. More templates (web + app bundles, marketing, video), a template editor, and opt-in learning from user edits.
+2. Real accounts (sign-in) on top of the backup code, and shared team workspaces.
+3. Publish the extension on the Chrome Web Store; read the message in place on Gmail and WhatsApp Web.
+4. More built-in templates (web + app bundles, marketing, video), and turning shared corrections into new rules (opt-in).
 5. Full Devanagari coverage; Marathi, Tamil and Bengali in both script and Roman letters.
 
 ## AI disclosure
