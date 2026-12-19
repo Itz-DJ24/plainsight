@@ -78,9 +78,9 @@ export default function Landing() {
           </div>
           <div className="grid gap-5 md:grid-cols-3">
             {[
-              ["01", "Paste the request", "Drop in the client's email, chat or call notes exactly as they wrote it. Nothing to fill in first."],
-              ["02", "See every requirement with its proof", "Each item is Confirmed, Unclear or Missing, checked against a 10-point checklist — and every Confirmed item shows the client's own words."],
-              ["03", "Send the questions that matter", "Questions are ranked by impact × uncertainty, so the one that decides the price comes first. Copy them as a ready message."],
+              ["01", "Paste the request", "Drop in the client's email, chat or call notes exactly as they wrote it — in English, Hinglish or Hindi. Nothing to fill in first."],
+              ["02", "See every requirement with its proof", "Each item is Confirmed, Unclear or Missing, checked against the checklist for a website, app, logo or online store — and every Confirmed item shows the client's own words."],
+              ["03", "Ask, then update", "Questions are ranked by impact × uncertainty and copied as a ready message. When the client replies, paste it in and the brief updates."],
             ].map(([n, t, d]) => (
               <article key={n} className="flex flex-col gap-3 rounded-[18px] border border-line bg-white p-7">
                 <span className="font-serif text-[40px] leading-none font-semibold text-peach">{n}</span>
