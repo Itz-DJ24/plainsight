@@ -119,6 +119,7 @@ export function QuotePanel({ review }: { review: Review }) {
           <Icon name={on === "q" ? "check" : "copy"} size={17} strokeWidth={2} />{on === "q" ? "Copied" : "Copy quote"}
         </button>
         <a href={whatsappHref(quoteText(review, qt))} target="_blank" rel="noopener noreferrer" className={btnClass("ghost", "h-10")}><Icon name="msg" size={17} strokeWidth={2} />WhatsApp</a>
+        <a href={`/proposal?id=${review.id}`} className={btnClass("ghost", "h-10")}><Icon name="file" size={17} strokeWidth={2} />Make proposal</a>
       </div>
     </section>
   );

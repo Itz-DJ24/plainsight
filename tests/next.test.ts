@@ -106,3 +106,43 @@ describe("conflict flags for revisions and support", () => {
     expect(r.conflicts ?? []).toHaveLength(0);
   });
 });
+
+describe("proposal", async () => {
+  const { buildProposal, DEFAULT_PROPOSAL } = await import("@/lib/proposal");
+  it("adds GST and splits the total into milestones that sum exactly", async () => {
+    const v2 = await reply(await review(BAKERY, { mask: true }), REPLY, { mask: true });
+    const doc = buildProposal(v2, DEFAULT_RATES, { ...DEFAULT_PROPOSAL, gst: true, gstRate: 18, milestones: [40, 40, 20] });
+    expect(doc.gst).toBe(Math.round(doc.subtotal * 0.18));
+    expect(doc.total).toBe(doc.subtotal + doc.gst);
+    expect(doc.schedule.reduce((s, m) => s + m.amount, 0)).toBe(doc.total);
+    expect(doc.milestonesOk).toBe(true);
+    expect(doc.scope.some((x) => /Contact form/i.test(x))).toBe(true);
+    expect(doc.scope.some((x) => /online orders/i.test(x))).toBe(false);
+  });
+  it("flags milestones that do not add to 100", async () => {
+    const doc = buildProposal(await review(BAKERY, { mask: true }), DEFAULT_RATES, { ...DEFAULT_PROPOSAL, milestones: [50, 30] });
+    expect(doc.milestonesOk).toBe(false);
+    expect(doc.schedule.reduce((s, m) => s + m.amount, 0)).toBe(doc.total);
+  });
+});
+
+describe("Hindi (Devanagari) coverage", async () => {
+  const { clientMessage } = await import("@/lib/compose");
+  const HINDI = "नमस्ते! पुणे में हमारी एक छोटी बेकरी है। हमें एक मॉडर्न वेबसाइट चाहिए जल्दी — होम पेज, मेनू पेज और एक कॉन्टैक्ट फॉर्म। ऑनलाइन ऑर्डर शायद बाद में। लोगो हम भेज देंगे। सिंपल रखना, क्या अगले हफ्ते तक हो जाएगा? बजट फ्लेक्सिबल है।";
+  it("the Hindi bakery gets the same coverage as the English one", async () => {
+    const en = await review(BAKERY, { mask: true });
+    const hi = await review(HINDI, { mask: true });
+    expect(hi.lang).toBe("hindi");
+    expect(hi.coverage).toEqual(en.coverage);
+    expect(hi.items.find((i) => /ऑनलाइन ऑर्डर/.test(i.value))?.status).toBe("unclear");
+    expect(clientMessage(hi, hi.questions.slice(0, 2))).toMatch(/कोटेशन भेजने से पहले/);
+  });
+  it("Hindi dates, amounts, rounds and support periods confirm", async () => {
+    const r = await review("हमें एक वेबसाइट चाहिए। 20 दिसंबर तक लाइव करनी है। बजट 25000 रुपये है। 2 बार बदलाव। 3 महीने सपोर्ट चाहिए।", { mask: true });
+    const st = (d: number) => r.coverage.byDecision[d];
+    expect(st(6)).toBe("confirmed");
+    expect(st(7)).toBe("confirmed");
+    expect(st(9)).toBe("confirmed");
+    expect(st(10)).toBe("confirmed");
+  });
+});

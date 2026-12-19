@@ -47,6 +47,31 @@ const HINGLISH_Q: [RegExp, string][] = [
   [/^What exactly should be built — a website, an app, or something else\?$/, "Exactly kya banana hai — website, app, ya kuch aur?"],
 ];
 
+/** Hindi (Devanagari) versions of the standard questions. */
+const HINDI_Q: [RegExp, string][] = [
+  [/^What counts as “done” for you, and how many rounds of changes are included\?$/, "आपके लिए काम “पूरा” कब माना जाएगा, और कितने राउंड के बदलाव शामिल हैं?"],
+  [/^Who will provide the menu text, prices and photos\?$/, "मेनू का टेक्स्ट, कीमतें और फोटो कौन देगा?"],
+  [/^Who will provide the text and photos for each page\?$/, "हर पेज का टेक्स्ट और फोटो कौन देगा?"],
+  [/^Do you want (.+) in this first version, or later\?$/, "क्या $1 पहले वर्ज़न में चाहिए, या बाद में?"],
+  [/^What exact date do you need it live by\?$/, "आपको यह किस तारीख तक लाइव चाहिए?"],
+  [/^When do you need this live\? An exact date helps\.$/, "यह कब तक लाइव चाहिए? एक तारीख बता दें।"],
+  [/^Could you share a budget range\?$/, "क्या आप बजट की एक रेंज बता सकते हैं?"],
+  [/^What budget range do you have in mind\?$/, "आपका बजट कितना है?"],
+  [/^Do you already have hosting and a domain name\?$/, "क्या आपके पास पहले से होस्टिंग और डोमेन है?"],
+  [/^Who will buy and manage the hosting and domain\?$/, "होस्टिंग और डोमेन कौन लेगा और संभालेगा?"],
+  [/^Will you need support after launch, and for how long\?$/, "लॉन्च के बाद सपोर्ट चाहिए? कितने समय के लिए?"],
+  [/^Could you share 2–3 websites whose look you like\?$/, "क्या आप 2–3 वेबसाइट बता सकते हैं जिनका लुक आपको पसंद है?"],
+  [/^Do you have a style in mind\? 2–3 websites whose look you like would help\.$/, "कोई स्टाइल पसंद है? 2–3 वेबसाइट बता दें जिनका लुक अच्छा लगे।"],
+  [/^How many pages do you need, and which ones\?$/, "कितने पेज चाहिए, और कौन-कौन से?"],
+  [/^Which features must the first version have\?$/, "पहले वर्ज़न में कौन-से फ़ीचर ज़रूरी हैं?"],
+  [/^What exactly should be built — a website, an app, or something else\?$/, "ठीक-ठीक क्या बनाना है — वेबसाइट, ऐप, या कुछ और?"],
+];
+
+export function toHindi(q: string): string {
+  for (const [re, h] of HINDI_Q) if (re.test(q)) return q.replace(re, h);
+  return toHinglish(q);
+}
+
 export function toHinglish(q: string): string {
   for (const [re, h] of HINGLISH_Q) if (re.test(q)) return q.replace(re, h);
   return q;
@@ -54,7 +79,16 @@ export function toHinglish(q: string): string {
 
 export function clientMessage(r: Review, qs: Question[]): string {
   const thing = r.items.find((i) => i.decision === 1)?.value.toLowerCase() ?? TEMPLATES[r.template ?? "website"]?.noun ?? "project";
-  if (r.lang === "hinglish" || r.lang === "hindi") {
+  if (r.lang === "hindi") {
+    return [
+      `नमस्ते! ${thing} के बारे में संपर्क करने के लिए धन्यवाद। कोटेशन भेजने से पहले कुछ छोटे सवाल:`,
+      "",
+      ...qs.map((q, n) => `${n + 1}. ${toHindi(q.text)}`),
+      "",
+      "धन्यवाद!",
+    ].join("\n");
+  }
+  if (r.lang === "hinglish") {
     return [
       `Hi! ${capitalise(thing)} ke baare mein message karne ke liye thanks. Quote bhejne se pehle kuch chhote sawaal:`,
       "",

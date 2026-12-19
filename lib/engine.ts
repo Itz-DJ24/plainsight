@@ -4,7 +4,10 @@ import type {
 } from "./types";
 import { CATEGORY_ORDER, IMPACT, UNCERTAINTY } from "./checklist";
 import { capitalise, isCopiedFrom, normalise, receiptCheck, segment, wordCount } from "./text";
-import { CALENDAR_DATE, CONTENT_NOUN, DURATION, HEDGE as HEDGE_WORD, MONEY, NUMBER, REFERENCE, vagueWord } from "./rules";
+import { CALENDAR_DATE, CONTENT_NOUN, DURATION, HEDGE as HEDGE_WORD, MONEY, MONEY_HI, NUMBER, REFERENCE, vagueWord } from "./rules";
+
+const DURATION_HI = /(\d+|एक|दो|तीन|छह)\s+(महीने|महीना|साल|हफ्ते|दिन)/u;
+const NUMBER_HI = /(\d+|दो|तीन|चार|पाँच|पांच)/u;
 import { TEMPLATES, detectTemplate, templateDecision } from "./templates";
 
 /** Decisive "not now" wording: the item is settled as out of this version. */
@@ -38,16 +41,16 @@ export function label(p: Proposal, r: Receipt): { status: "confirmed" | "unclear
       if (!CALENDAR_DATE.test(r.quote)) flag("No calendar date.");
       break;
     case 7:
-      if (!MONEY.test(r.quote)) flag("No amount or range.");
+      if (!MONEY.test(r.quote) && !MONEY_HI.test(r.quote)) flag("No amount or range.");
       break;
     case 8:
       if (p.hedged || !/\b(we|i|you)\b/i.test(r.quote)) flag("Mentioned, but who buys and runs it is not clear.");
       break;
     case 9:
-      if (!NUMBER.test(r.quote)) flag("No number of revisions or sign-off rule.");
+      if (!NUMBER.test(r.quote) && !NUMBER_HI.test(r.quote)) flag("No number of revisions or sign-off rule.");
       break;
     case 10:
-      if (!DURATION.test(r.quote)) flag("No support period.");
+      if (!DURATION.test(r.quote) && !DURATION_HI.test(r.quote)) flag("No support period.");
       break;
   }
   if (!unclear) reasons.push(r.match === "exact" ? "Exact match in the request, with no vague or hedged words." : "Matched in the request.");

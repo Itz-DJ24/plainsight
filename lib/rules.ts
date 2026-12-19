@@ -25,10 +25,12 @@ export function vagueWord(s: string): string | null {
 }
 
 const MONTH = "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
+const MONTH_HI = "(?:जनवरी|फ़रवरी|फरवरी|मार्च|अप्रैल|मई|जून|जुलाई|अगस्त|सितंबर|सितम्बर|अक्टूबर|अक्तूबर|नवंबर|नवम्बर|दिसंबर|दिसम्बर)";
 export const CALENDAR_DATE = new RegExp(
-  `\\b(?:\\d{1,2}(?:st|nd|rd|th)?\\s+(?:of\\s+)?${MONTH}\\b(?:\\s+\\d{4})?|${MONTH}\\s+\\d{1,2}(?:st|nd|rd|th)?\\b(?:,?\\s+\\d{4})?|\\d{1,2}[/.-]\\d{1,2}[/.-]\\d{2,4})`,
+  `\\b(?:\\d{1,2}(?:st|nd|rd|th)?\\s+(?:of\\s+)?${MONTH}\\b(?:\\s+\\d{4})?|${MONTH}\\s+\\d{1,2}(?:st|nd|rd|th)?\\b(?:,?\\s+\\d{4})?|\\d{1,2}[/.-]\\d{1,2}[/.-]\\d{2,4}|\\d{1,2}\\s+${MONTH_HI})`,
   "i",
 );
+export const MONEY_HI = /(?:₹\s?\d[\d,]*|\b\d[\d,]*(?:\.\d+)?\s?(?:रुपये|रुपए|हज़ार|हजार|लाख))/;
 export const MONEY = /(?:₹|rs\.?|inr|\$|usd|€|£)\s?\d[\d,]*(?:\.\d+)?\s?(?:k|lakhs?|l|cr|crores?)?\b|\b\d[\d,]*(?:\.\d+)?\s?(?:k|lakhs?|crores?|rupees|rupaye|rupay|rs|inr|dollars|usd|hazaar|hazar|hajar)\b/i;
 export const NUMBER = /\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|unlimited|do|teen|chaar|paanch)\b/i;
 export const DURATION = /\b(?:\d+|one|two|three|four|six|twelve|ek|do|teen|chhe)\s+(?:days?|weeks?|months?|years?|din|hafte|mahine|mahina|saal)\b/i;
@@ -267,22 +269,73 @@ export function rulesExtract(text: string): Proposal[] {
     firstSup = false;
   }
 
-  // Hindi (Devanagari) basics: deliverable and budget words.
-  for (const m of text.matchAll(/(?<![\p{L}\p{M}])(वेबसाइट|ऐप|एप|लोगो)(?![\p{L}\p{M}])/gu)) {
-    if (out.some((p) => p.decision === 1)) break;
-    const { hedged, clause } = hedgedAt(text, m.index ?? 0);
-    propose(out, 1, "Deliverable", m[1], hedged ? clause : m[1], hedged);
+  // Hindi (Devanagari). \b does not work for Devanagari, so edges are checked with \p{L}\p{M}.
+  if (/[\u0900-\u097F]/.test(text)) devanagari(text, out);
+  return out;
+}
+
+const E = (w: string) => `(?<![\\p{L}\\p{M}])(?:${w})(?![\\p{L}\\p{M}])`;
+const HI = {
+  deliv: E("वेबसाइट|ऐप|एप|लोगो|ऑनलाइन स्टोर|ऑनलाइन दुकान"),
+  page: new RegExp(`(?<![\\p{L}\\p{M}])(होम|मेनू|मेन्यू|कॉन्टैक्ट|संपर्क|अबाउट|गैलरी|प्रोडक्ट|सर्विस)\\s+(?:पेज|पन्ना)(?![\\p{L}\\p{M}])`, "gu"),
+  feature: new RegExp(E("कॉन्टैक्ट फॉर्म|संपर्क फॉर्म|ऑनलाइन ऑर्डर|ऑनलाइन पेमेंट|पेमेंट|बुकिंग|लॉगिन|व्हाट्सएप बटन"), "gu"),
+  style: new RegExp(E("मॉडर्न|सिंपल|सुंदर|आकर्षक|अच्छा|अच्छी|बढ़िया|प्रोफेशनल"), "gu"),
+  asset: new RegExp(`(?<![\\p{L}\\p{M}])((लोगो|फोटो|फ़ोटो|तस्वीरें|मेनू|टेक्स्ट|कंटेंट|कीमतें)[^।.!?\\n]{0,24}?(?:हम|मैं)\\s+(?:भेज|दे)[^।.!?\\n]{0,10})`, "gu"),
+  deadline: new RegExp(`(?:${E("जल्दी|अगले हफ्ते(?: तक)?|अगले हफ़्ते(?: तक)?|अगले महीने(?: तक)?")}|\\d{1,2}\\s+${MONTH_HI}(?:\\s+तक)?)`, "gu"),
+  budget: E("बजट|कीमत|खर्च"),
+  revisions: new RegExp(`(?<![\\p{L}\\p{M}])((?:\\d+|दो|तीन|चार)\\s+(?:बार|राउंड)(?:\\s+(?:के\\s+)?(?:बदलाव|चेंज|सुधार))?)`, "gu"),
+  support: E("सपोर्ट|मेंटेनेंस|रखरखाव"),
+  hosting: E("डोमेन|होस्टिंग|सर्वर"),
+  hedge: new RegExp(E("शायद|बाद में|देखते हैं|हो सके तो"), "u"),
+  duration: /(\d+|एक|दो|तीन|छह)\s+(महीने|महीना|साल|हफ्ते|दिन)/u,
+};
+
+function devanagari(text: string, out: Proposal[]) {
+  const clause = (pos: number) => clauseAt(text, pos);
+  const hedged = (pos: number) => HI.hedge.test(clause(pos).text);
+  if (!out.some((p) => p.decision === 1)) {
+    const m = new RegExp(HI.deliv, "u").exec(text);
+    if (m) propose(out, 1, "Deliverable", m[0], hedged(m.index) ? clause(m.index).text : m[0], hedged(m.index));
+  }
+  for (const m of text.matchAll(HI.page)) propose(out, 2, "Page", m[1], m[0], hedged(m.index ?? 0));
+  for (const m of text.matchAll(HI.feature)) {
+    const h = hedged(m.index ?? 0);
+    propose(out, 3, "Feature", m[0], h ? clause(m.index ?? 0).text : m[0], h);
+  }
+  for (const m of text.matchAll(HI.style)) propose(out, 5, "Design direction", m[0], m[0]);
+  for (const m of text.matchAll(HI.asset)) propose(out, 4, "Asset from client", m[2], m[1].trim(), hedged(m.index ?? 0));
+  if (!out.some((p) => p.decision === 6)) {
+    const ds = [...text.matchAll(HI.deadline)];
+    const pick = ds.find((d) => /\d/.test(d[0])) ?? ds[0];
+    if (pick) propose(out, 6, "Deadline", pick[0].replace(/\s+तक$/, ""), pick[0]);
   }
   if (!out.some((p) => p.decision === 7)) {
-    const b = /(?<![\p{L}\p{M}])बजट(?![\p{L}\p{M}])/u.exec(text);
+    const b = new RegExp(HI.budget, "u").exec(text);
     if (b) {
-      const c = clauseAt(text, b.index);
-      propose(out, 7, "Budget", c.text, c.text, !MONEY.test(c.text));
+      const c = clause(b.index);
+      const amt = MONEY_HI.exec(c.text) ?? MONEY.exec(c.text);
+      out.push({ decision: 7, label: "Budget", value: amt ? amt[0].trim() : c.text, quote: amt ? amt[0].trim() : c.text, source: "rules", why: amt ? undefined : "No amount or range." });
     }
   }
-  if (!out.some((p) => p.decision === 6)) {
-    const d = /(?<![\p{L}\p{M}])(जल्दी|अगले हफ्ते(?: तक)?|अगले महीने(?: तक)?)(?![\p{L}\p{M}])/u.exec(text);
-    if (d) propose(out, 6, "Deadline", d[1], d[1]);
+  if (!out.some((p) => p.decision === 9)) {
+    const m = HI.revisions.exec(text);
+    HI.revisions.lastIndex = 0;
+    if (m) propose(out, 9, "Revisions", m[1], m[1]);
   }
-  return out;
+  if (!out.some((p) => p.decision === 10)) {
+    const m = new RegExp(HI.support, "u").exec(text);
+    if (m) {
+      const c = clause(m.index);
+      const dur = HI.duration.exec(c.text);
+      out.push({ decision: 10, label: "Support", value: dur ? dur[0] : m[0], quote: c.text, source: "rules", why: dur ? undefined : "No support period." });
+    }
+  }
+  if (!out.some((p) => p.decision === 8)) {
+    const m = new RegExp(HI.hosting, "u").exec(text);
+    if (m) {
+      const c = clause(m.index);
+      const owned = /(हमारे पास|मेरे पास|आप (?:ही )?(?:ले|खरीद|संभाल)|आप ले लीजिए)/u.test(c.text);
+      out.push({ decision: 8, label: "Hosting & domain", value: m[0], quote: c.text, source: "rules", hedged: !owned });
+    }
+  }
 }
