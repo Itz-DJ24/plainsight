@@ -429,7 +429,7 @@ export default function Landing() {
         {/* ------------ Proof ------------ */}
         <section aria-label="In numbers" className="border-y border-white/10 bg-night-2">
           <div className="mx-auto grid max-w-[1240px] grid-cols-2 gap-6 px-5 py-12 sm:px-10 lg:grid-cols-4">
-            {[["61", "automated tests, all passing"], ["4", "project types with their own checklists"], ["3", "languages: English, Hinglish, Hindi"], ["0", "items shown without a quote — by design"]].map(([n, l]) => (
+            {[["62", "automated tests, all passing"], ["4", "project types with their own checklists"], ["3", "languages: English, Hinglish, Hindi"], ["0", "items shown without a quote — by design"]].map(([n, l]) => (
               <div key={l} className="flex flex-col gap-1">
                 <span className="font-serif text-[48px] leading-none font-bold text-peach">{n}</span>
                 <span className="text-[14px] text-soft">{l}</span>
