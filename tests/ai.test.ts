@@ -54,6 +54,19 @@ describe("AI layer", () => {
 });
 
 describe("AI layer: Claude and failure reasons", () => {
+  it("a slow Gemini doesn't hold up the answer: Claude starts after the head start and wins", async () => {
+    vi.stubGlobal("fetch", async (url: string) => {
+      if (url.includes("generativelanguage")) {
+        await new Promise((r) => setTimeout(r, 1500));
+        return new Response("{}", { status: 503 });
+      }
+      return new Response(JSON.stringify({ content: [{ type: "tool_use", name: "propose_items", input: ITEMS }] }), { status: 200 });
+    });
+    const t0 = Date.now();
+    const out = await aiFromEnv({ GEMINI_API_KEY: "g", ANTHROPIC_API_KEY: "c", AI_HEDGE_MS: "100" })!(TEXT);
+    expect(out.model).toBe("claude-haiku-5-5");
+    expect(Date.now() - t0).toBeLessThan(1000);
+  });
   it("uses Claude's tool call when Gemini is busy", async () => {
     const calls: string[] = [];
     vi.stubGlobal("fetch", async (url: string) => {

@@ -15,6 +15,7 @@ import { QuotePanel, ScopePanel, ShareRow } from "./Extras";
 
 import { SAMPLES, SAMPLE_REPLY } from "@/lib/samples";
 import { MediaImport } from "./MediaImport";
+import { WorkingOverlay } from "./WorkingOverlay";
 import { useCloud } from "@/lib/useCloud";
 export { SAMPLES, SAMPLE_REPLY };
 
@@ -268,6 +269,7 @@ export default function Workspace() {
           <Icon name="info" size={17} /> Demo: {demoStage}
         </div>
       )}
+      <WorkingOverlay open={loading} kind={step === "questions" ? "reply" : "review"} version={review?.version ?? 1} />
       {step === "paste" && (
         <PasteStep text={text} setText={setText} settings={settings} loading={loading} error={error} onRun={() => run(text)} />
       )}

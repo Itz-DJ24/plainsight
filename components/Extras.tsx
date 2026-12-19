@@ -6,6 +6,7 @@ import { DEFAULT_RATES, buildQuote, inr, quoteText, type Rates } from "@/lib/quo
 import { answerLink, changeRequestText, compareScope, type ScopeRow } from "@/lib/scope";
 import { packFrom, signCode, signLink, verifyReply } from "@/lib/signoff";
 import { useCloud } from "@/lib/useCloud";
+import { WorkingOverlay } from "./WorkingOverlay";
 import { newId } from "@/lib/cloud";
 import { answerKeyFor } from "@/lib/store";
 import { TEMPLATES, getTemplate } from "@/lib/templates";
@@ -163,6 +164,7 @@ export function ScopePanel({ review, onSign, settings }: { review: Review; onSig
   const outside = rows?.filter((r) => r.kind !== "covered") ?? [];
   return (
     <section aria-label="Scope tracker" className="flex flex-col gap-3 rounded-2xl border border-line bg-white p-4 lg:p-6">
+      <WorkingOverlay open={busy} kind="scope" />
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="m-0 font-serif text-lg font-bold lg:text-xl">Scope tracker</h2>
         {review.signedAt && <span className="rounded-full bg-ok-bg px-2.5 py-1 text-xs font-bold text-ok">Agreed {new Date(review.signedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</span>}

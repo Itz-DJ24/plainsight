@@ -3,6 +3,7 @@
 // every quote in the review comes from that text.
 import { useRef, useState } from "react";
 import { Icon, btnClass } from "./ui";
+import { WorkingOverlay } from "./WorkingOverlay";
 
 const EXT: Record<string, string> = { ogg: "audio/ogg", opus: "audio/ogg", oga: "audio/ogg", mp3: "audio/mpeg", m4a: "audio/mp4", mp4: "audio/mp4", aac: "audio/aac", wav: "audio/wav", webm: "audio/webm", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp" };
 
@@ -56,6 +57,7 @@ export function MediaImport({ onText }: { onText: (text: string, from: string) =
   };
   return (
     <div className="flex flex-col gap-1.5">
+      <WorkingOverlay open={busy} kind="transcribe" />
       <input ref={input} type="file" accept="audio/*,image/*,.opus,.ogg,.m4a" className="sr-only" id="media" onChange={(e) => void pick(e.target.files?.[0])} />
       <label htmlFor="media" aria-disabled={busy} className={`${btnClass("ghost", "h-10 w-fit cursor-pointer")} ${busy ? "pointer-events-none opacity-60" : ""}`}>
         <Icon name="file" size={16} />{busy ? "Reading the file…" : "Add a voice note or screenshot"}

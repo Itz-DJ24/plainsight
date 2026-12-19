@@ -184,7 +184,7 @@ export async function callGroq(text: string, key: string, model: string): Promis
 }
 
 /**
- * Gemini → Claude → Groq, using whichever keys are set. Returns null when no key is set.
+ * Gemini → Claude → Groq (hedged: each gets a short head start), using whichever keys are set. Returns null when no key is set.
  * When every configured model fails, throws an Error whose message says why, in plain words.
  */
 export function aiFromEnv(env: Record<string, string | undefined> = process.env) {
@@ -199,19 +199,44 @@ export function aiFromEnv(env: Record<string, string | undefined> = process.env)
   if (gKey) chain.push({ name: "Gemini", model: primary, run: (t) => callGemini(t, gKey, primary) });
   if (cKey) chain.push({ name: "Claude", model: claude, run: (t) => callClaude(t, cKey, claude) });
   if (qKey) chain.push({ name: "Groq", model: fallback, run: (t) => callGroq(t, qKey, fallback) });
-  return async (text: string) => {
-    const why: string[] = [];
-    for (let k = 0; k < chain.length; k++) {
-      const c = chain[k];
-      try {
-        return { proposals: await c.run(text), model: c.model, fallback: k > 0 };
-      } catch (e) {
-        const err = e as Error;
-        const reason = err instanceof AiError ? err.reason : err.name === "AbortError" || /abort/i.test(err.message) ? "too slow (over the time limit)" : /shape|JSON/i.test(err.message) ? "returned an unreadable answer" : "could not be reached";
-        why.push(`${c.name} ${reason}`);
-        console.error(`${c.name} failed:`, err.message);
-      }
-    }
-    throw new Error(why.join("; "));
-  };
+  // Hedged chain: each model gets a head start of HEDGE_MS. If it hasn't answered by then (or fails
+  // sooner), the next one starts too, and the first good answer wins. A slow model costs ~2.5 s, not 12.
+  const hedge = Math.min(10000, Math.max(0, Number(env.AI_HEDGE_MS ?? 2500)));
+  return (text: string) =>
+    new Promise<{ proposals: Proposal[]; model: string; fallback: boolean }>((resolve, reject) => {
+      const why: string[] = new Array(chain.length).fill("");
+      let started = 0;
+      let failed = 0;
+      let done = false;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const startNext = () => {
+        if (done || started >= chain.length) return;
+        const k = started++;
+        const c = chain[k];
+        clearTimeout(timer);
+        if (started < chain.length) timer = setTimeout(startNext, hedge);
+        c.run(text).then(
+          (proposals) => {
+            if (done) return;
+            done = true;
+            clearTimeout(timer);
+            resolve({ proposals, model: c.model, fallback: k > 0 });
+          },
+          (e) => {
+            const err = e as Error;
+            const reason = err instanceof AiError ? err.reason : err.name === "AbortError" || /abort/i.test(err.message) ? "too slow (over the time limit)" : /shape|JSON/i.test(err.message) ? "returned an unreadable answer" : "could not be reached";
+            why[k] = `${c.name} ${reason}`;
+            console.error(`${c.name} failed:`, err.message);
+            failed++;
+            if (done) return;
+            if (failed === chain.length) {
+              done = true;
+              clearTimeout(timer);
+              reject(new Error(why.filter(Boolean).join("; ")));
+            } else if (failed === started) startNext(); // everything running has failed: don't wait for the head start
+          },
+        );
+      };
+      startNext();
+    });
 }

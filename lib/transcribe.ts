@@ -66,24 +66,35 @@ export function transcriberFromEnv(env: Record<string, string | undefined> = pro
   const g = env.MODEL_PRIMARY || "gemini-3.8-flash";
   const c = env.MODEL_CLAUDE || "claude-haiku-5-5";
   if (!gKey && !cKey) return null;
-  return async (data: string, mime: string): Promise<{ text: string; model: string }> => {
-    const why: string[] = [];
+  // Same head-start idea as reviews: for screenshots, Claude starts if Gemini hasn't answered in 4 s.
+  const hedge = Math.min(20000, Math.max(0, Number(env.TRANSCRIBE_HEDGE_MS ?? 4000)));
+  return (data: string, mime: string): Promise<{ text: string; model: string }> => {
     const isImage = mime.startsWith("image/");
-    if (gKey) {
-      try {
-        return { text: await geminiTranscribe(data, mime, gKey, g), model: g };
-      } catch (e) {
-        why.push(`Gemini ${reasonOf(e)}`);
-      }
-    }
-    if (cKey && isImage) {
-      try {
-        return { text: await claudeTranscribe(data, mime, cKey, c), model: c };
-      } catch (e) {
-        why.push(`Claude ${reasonOf(e)}`);
-      }
-    }
-    if (!isImage && !gKey) why.push("voice notes need a Gemini key on the server");
-    throw new Error(why.join("; "));
+    const runs: { name: string; go: () => Promise<{ text: string; model: string }> }[] = [];
+    if (gKey) runs.push({ name: "Gemini", go: async () => ({ text: await geminiTranscribe(data, mime, gKey, g), model: g }) });
+    if (cKey && isImage) runs.push({ name: "Claude", go: async () => ({ text: await claudeTranscribe(data, mime, cKey, c), model: c }) });
+    if (!runs.length) return Promise.reject(new Error("voice notes need a Gemini key on the server"));
+    return new Promise((resolve, reject) => {
+      const why: string[] = [];
+      let started = 0, failed = 0, done = false;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const next = () => {
+        if (done || started >= runs.length) return;
+        const r = runs[started++];
+        clearTimeout(timer);
+        if (started < runs.length) timer = setTimeout(next, hedge);
+        r.go().then(
+          (out) => { if (!done) { done = true; clearTimeout(timer); resolve(out); } },
+          (e) => {
+            why.push(`${r.name} ${reasonOf(e)}`);
+            failed++;
+            if (done) return;
+            if (failed === runs.length) { done = true; clearTimeout(timer); reject(new Error(why.join("; "))); }
+            else if (failed === started) next();
+          },
+        );
+      };
+      next();
+    });
   };
 }
