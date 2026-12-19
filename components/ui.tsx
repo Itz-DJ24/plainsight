@@ -34,12 +34,24 @@ export function Icon({ name, size = 18, className = "", strokeWidth = 1.8 }: { n
   );
 }
 
+/** The mark: an eye inside quote brackets over a highlighter mark — quoted, marked, in plain sight. */
+export function LogoMark({ size = 30 }: { size?: number }) {
+  return (
+    <svg viewBox="0 0 64 64" width={size} height={size} aria-hidden="true" className="shrink-0">
+      <rect x="1" y="1" width="62" height="62" rx="14" fill="#faf8f4" stroke="#241c38" strokeWidth="2" />
+      <rect x="12" y="25" width="40" height="15" rx="2.5" fill="#f3c95a" transform="rotate(-6 32 32.5)" />
+      <path d="M17 12.5H11v39h6 M47 12.5h6v39h-6" fill="none" stroke="#241c38" strokeWidth="4.5" strokeLinecap="square" />
+      <path d="M15.5 32C20 24.5 25.8 21 32 21s12 3.5 16.5 11C44 39.5 38.2 43 32 43s-12-3.5-16.5-11z" fill="#241c38" />
+      <circle cx="32" cy="32" r="7.2" fill="#b44a2f" />
+      <circle cx="34.6" cy="29.6" r="2.2" fill="#faf8f4" />
+    </svg>
+  );
+}
+
 export function Logo({ size = 30, dark = false, href = "/" }: { size?: number; dark?: boolean; href?: string | null }) {
   const inner = (
     <span className="flex items-center gap-2.5">
-      <span className="flex items-center justify-center rounded-[9px] bg-violet text-white" style={{ width: size, height: size }}>
-        <Icon name="eye" size={Math.round(size * 0.62)} strokeWidth={2} />
-      </span>
+      <LogoMark size={size} />
       <span className={`font-serif font-bold tracking-tight ${dark ? "text-white" : "text-ink"}`} style={{ fontSize: Math.round(size * 0.68) }}>
         Plainsight
       </span>
