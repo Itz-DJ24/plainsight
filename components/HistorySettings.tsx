@@ -7,6 +7,7 @@ import { clearAll, clearReviews, deleteReview, getReviews, getSettings, saveSett
 import { AppShell } from "./AppShell";
 import { TemplateEditor } from "./TemplateEditor";
 import { LearnedPanel } from "./LearnedPanel";
+import { BackupPanel } from "./BackupPanel";
 import { Icon, btnClass } from "./ui";
 
 function download(name: string, text: string, type = "application/json") {
@@ -151,6 +152,7 @@ export default function HistorySettings() {
         </section>
         <div className="lg:col-span-2"><TemplateEditor /></div>
         <div className="lg:col-span-2"><LearnedPanel /></div>
+        <div className="lg:col-span-2"><BackupPanel onChange={() => setReviews(getReviews())} /></div>
         <section id="extension" className="flex scroll-mt-6 flex-col gap-2.5 rounded-2xl border border-line bg-white p-5 lg:col-span-2 lg:p-6">
           <h2 className="m-0 font-serif text-xl font-bold">Browser extension</h2>
           <span className="text-[13px] text-muted">Select a client&rsquo;s message on any page (Gmail, WhatsApp Web, Upwork), right-click and choose <strong>Check with Plainsight</strong>. The text opens here, ready to review. It only gets text you select; it cannot read pages.</span>

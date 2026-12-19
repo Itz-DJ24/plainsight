@@ -59,6 +59,7 @@ export interface AnswerPack {
   t: string; // title
   l: "en" | "hinglish" | "hindi";
   q: { s: string; x: string }[]; // short decision name, question text
+  k?: string; // synced-answers id (only when the server has cloud features on)
 }
 
 export function answerLink(origin: string, pack: AnswerPack): string {
@@ -72,7 +73,8 @@ export function readAnswerPack(hash: string): AnswerPack | null {
     const p = JSON.parse(decodeURIComponent(raw)) as AnswerPack;
     if (!p || typeof p.t !== "string" || !Array.isArray(p.q) || !p.q.length || p.q.length > 30) return null;
     if (!p.q.every((x) => x && typeof x.s === "string" && typeof x.x === "string" && x.x.length < 400)) return null;
-    return { t: p.t.slice(0, 120), l: p.l === "hinglish" || p.l === "hindi" ? p.l : "en", q: p.q };
+    const k = typeof p.k === "string" && /^[A-Za-z0-9_-]{22,64}$/.test(p.k) ? p.k : undefined;
+    return { t: p.t.slice(0, 120), l: p.l === "hinglish" || p.l === "hindi" ? p.l : "en", q: p.q, ...(k ? { k } : {}) };
   } catch {
     return null;
   }

@@ -14,6 +14,7 @@ export default function AnswerForm() {
   const [pack, setPack] = useState<AnswerPack | null | undefined>(undefined);
   const [answers, setAnswers] = useState<string[]>([]);
   const [copied, setCopied] = useState(false);
+  const [sent, setSent] = useState<"idle" | "busy" | "ok" | "fail">("idle");
   useEffect(() => {
     const load = () => {
       const p = readAnswerPack(window.location.hash);
@@ -69,6 +70,19 @@ export default function AnswerForm() {
         ))}
       </ol>
       <div className="sticky bottom-0 flex flex-col gap-2 border-t border-line bg-paper/95 py-4 backdrop-blur">
+        {pack.k && (
+          <button type="button" disabled={!text || sent === "busy" || sent === "ok"} onClick={async () => {
+            setSent("busy");
+            try {
+              const r = await fetch("/api/answers", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: pack.k, text }) });
+              setSent(r.ok ? "ok" : "fail");
+            } catch { setSent("fail"); }
+          }} className={btnClass("dark", "h-12")}>
+            <Icon name={sent === "ok" ? "check" : "arrow"} size={18} strokeWidth={2} />
+            {sent === "ok" ? (pack.l === "en" ? "Sent — you can close this page" : "Bhej diya — page band kar sakte hain") : sent === "busy" ? "…" : pack.l === "en" ? "Send answers directly" : "Seedha bhejein"}
+          </button>
+        )}
+        {sent === "fail" && <span role="alert" className="text-sm text-miss">{pack.l === "en" ? "Couldn't send directly. Use WhatsApp below." : "Seedha nahi gaya. Neeche WhatsApp use karein."}</span>}
         <div className="grid grid-cols-2 gap-2">
           <a href={text ? `https://wa.me/?text=${encodeURIComponent(text)}` : undefined} target="_blank" rel="noopener noreferrer" aria-disabled={!text} className={`${btnClass("primary", "h-12")} ${text ? "" : "pointer-events-none opacity-50"}`}><Icon name="msg" size={18} strokeWidth={2} />{t.send}</a>
           <button type="button" disabled={!text} onClick={copy} className={btnClass("ghost", "h-12")}><Icon name={copied ? "check" : "copy"} size={18} strokeWidth={2} />{copied ? t.copied : t.copy}</button>

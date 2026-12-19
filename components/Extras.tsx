@@ -5,6 +5,9 @@ import type { Review } from "@/lib/types";
 import { DEFAULT_RATES, buildQuote, inr, quoteText, type Rates } from "@/lib/quote";
 import { answerLink, changeRequestText, compareScope, type ScopeRow } from "@/lib/scope";
 import { packFrom, signCode, signLink, verifyReply } from "@/lib/signoff";
+import { useCloud } from "@/lib/useCloud";
+import { newId } from "@/lib/cloud";
+import { answerKeyFor } from "@/lib/store";
 import { TEMPLATES, getTemplate } from "@/lib/templates";
 import { getRates, saveRates } from "@/lib/store";
 import { Icon, btnClass } from "./ui";
@@ -33,11 +36,13 @@ export const whatsappHref = (text: string) => `https://wa.me/?text=${encodeURICo
 export function ShareRow({ review, message, questions }: { review: Review; message: string; questions: { decision: number; text: string }[] }) {
   const { on, flash } = useFlash();
   const tpl = getTemplate(review.template ?? "website");
+  const sync = useCloud();
   const link = () =>
     answerLink(window.location.origin, {
       t: review.title,
       l: review.lang ?? "en",
       q: questions.map((q) => ({ s: tpl.decisions.find((d) => d.id === q.decision)?.short ?? "Answer", x: q.text })),
+      ...(sync ? { k: answerKeyFor(review.id, newId)! } : {}),
     });
   return (
     <div className="grid grid-cols-2 gap-2">

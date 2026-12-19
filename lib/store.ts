@@ -113,3 +113,27 @@ export function removeCorrection(i: number) {
 export function clearCorrections() {
   write(LEARN, []);
 }
+
+// Synced answers: which answer-link id belongs to which review (ids are random, made here).
+const KEYS = "plainsight.answerkeys.v1";
+export function answerKeyFor(reviewId: string, make?: () => string): string | null {
+  const m = read<Record<string, string>>(KEYS, {});
+  if (m[reviewId]) return m[reviewId];
+  if (!make) return null;
+  m[reviewId] = make();
+  write(KEYS, m);
+  return m[reviewId];
+}
+// Backup code (Task 12, no accounts): one private code per browser.
+const BACKUP = "plainsight.backupcode.v1";
+export const getBackupCode = () => read<string | null>(BACKUP, null);
+export const saveBackupCode = (c: string) => write(BACKUP, c);
+/** Adds reviews from an export or backup; a review already here (same id) is kept as is. */
+export function importReviews(list: unknown): number {
+  if (!Array.isArray(list)) return 0;
+  const have = getReviews();
+  const ids = new Set(have.map((r) => r.id));
+  const fresh = list.filter((r): r is Review => Boolean(r) && typeof (r as Review).id === "string" && typeof (r as Review).text === "string" && Array.isArray((r as Review).items) && !ids.has((r as Review).id));
+  write(REVIEWS, [...have, ...fresh].sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? "")).slice(0, 50));
+  return fresh.length;
+}

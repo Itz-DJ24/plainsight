@@ -7,7 +7,7 @@ import { applyTemplate } from "@/lib/engine";
 import { TEMPLATES, getTemplate, TEMPLATE_LIST, allTemplates, baseOf } from "@/lib/templates";
 import { capitalise, wordCount } from "@/lib/text";
 import { briefMarkdown, clientMessage, itemValue, questionsMarkdown } from "@/lib/compose";
-import { getReview, getReviews, getSelection, getSettings, loadCustomTemplates, addCorrection, saveReview, saveSelection, type Settings } from "@/lib/store";
+import { getReview, getReviews, getSelection, getSettings, loadCustomTemplates, addCorrection, answerKeyFor, saveReview, saveSelection, type Settings } from "@/lib/store";
 import { AppShell, MobileTabs, StepsBar, stepHref, type Step } from "./AppShell";
 import { Chip, CoverageBar, Eyebrow, Icon, Quote, TONE, btnClass, type Tone } from "./ui";
 import { WhyContent, WhyOverlay, type Selected } from "./WhyPanel";
@@ -15,6 +15,7 @@ import { QuotePanel, ScopePanel, ShareRow } from "./Extras";
 
 import { SAMPLES, SAMPLE_REPLY } from "@/lib/samples";
 import { MediaImport } from "./MediaImport";
+import { useCloud } from "@/lib/useCloud";
 export { SAMPLES, SAMPLE_REPLY };
 
 const PIPE: [string, "AI" | "You" | "Code", string][] = [
@@ -869,6 +870,23 @@ function QRow({ q, n, on, toggle }: { q: Question; n: number; on: boolean; toggl
 function ReplyPanel({ review, onReply, loading, error }: { review: Review; onReply: (t: string) => void; loading: boolean; error: string | null }) {
   const [answer, setAnswer] = useState("");
   const isBakery = review.text.startsWith(SAMPLES.bakery.slice(0, 30));
+  const sync = useCloud();
+  const [key, setKey] = useState<string | null>(null);
+  useEffect(() => {
+    const load = () => setKey(answerKeyFor(review.id) ?? (review.parentId ? answerKeyFor(review.parentId) : null));
+    load();
+    window.addEventListener("plainsight:store", load);
+    return () => window.removeEventListener("plainsight:store", load);
+  }, [review.id, review.parentId]);
+  const [pull, setPull] = useState<string | null>(null);
+  const getAnswers = async () => {
+    setPull("Checking…");
+    try {
+      const r = await fetch(`/api/answers?id=${encodeURIComponent(key!)}`);
+      const j = await r.json();
+      if (r.ok) { setAnswer(j.text); setPull(null); } else setPull(j.error ?? "No answers yet.");
+    } catch { setPull("Couldn't check right now."); }
+  };
   return (
     <section aria-label="Client replied" className="flex flex-col gap-2.5 rounded-2xl border border-line bg-white p-4 lg:p-[22px]">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -892,6 +910,10 @@ function ReplyPanel({ review, onReply, loading, error }: { review: Review; onRep
         <button type="button" aria-busy={loading} disabled={loading || answer.trim().length < 2} onClick={() => onReply(answer)} className={btnClass("primary", "h-11")}>
           {loading ? "Updating…" : "Update brief"} {!loading && <Icon name="arrow" size={17} strokeWidth={2} />}
         </button>
+        {sync && key && (
+          <button type="button" onClick={getAnswers} className={btnClass("ghost", "h-11")}><Icon name="download" size={16} />Get answers from the link</button>
+        )}
+        {pull && <span role="status" className="text-sm text-muted">{pull}</span>}
         {isBakery && (review.version ?? 1) === 1 && (
           <button type="button" onClick={() => setAnswer(SAMPLE_REPLY)} className={btnClass("ghost", "h-11")}>Use sample reply</button>
         )}

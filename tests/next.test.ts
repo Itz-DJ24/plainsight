@@ -214,3 +214,32 @@ describe("voice notes and screenshots", async () => {
     vi.unstubAllGlobals();
   });
 });
+
+describe("optional cloud (synced answers, backup code)", async () => {
+  const { cloudFromEnv, newId, ID } = await import("@/lib/cloud");
+  const { readAnswerPack, answerLink } = await import("@/lib/scope");
+  const { vi } = await import("vitest");
+  it("is off without keys, upserts and reads by id with the service key", async () => {
+    expect(cloudFromEnv({})).toBeNull();
+    const calls: { url: string; init: RequestInit }[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit) => {
+      calls.push({ url, init });
+      return init.method === "POST" ? new Response(null, { status: 201 }) : new Response(JSON.stringify([{ payload: { text: "Budget 30k" } }]), { status: 200 });
+    }));
+    const c = cloudFromEnv({ SUPABASE_URL: "https://x.supabase.co/", SUPABASE_SERVICE_KEY: "s" })!;
+    const id = newId();
+    expect(ID.test(id)).toBe(true);
+    await c.put("plainsight_answers", id, { text: "Budget 30k" });
+    expect(await c.get("plainsight_answers", id)).toEqual({ text: "Budget 30k" });
+    expect(calls[0].url).toBe("https://x.supabase.co/rest/v1/plainsight_answers");
+    expect((calls[0].init.headers as Record<string, string>).Prefer).toMatch(/merge-duplicates/);
+    expect(calls[1].url).toContain(`id=eq.${id}`);
+    vi.unstubAllGlobals();
+  });
+  it("answer links keep a valid sync id and drop a bad one", () => {
+    const base = { t: "T", l: "en" as const, q: [{ s: "Budget", x: "What is the budget?" }] };
+    const good = newId();
+    expect(readAnswerPack(answerLink("https://x", { ...base, k: good }).split("/answer")[1])?.k).toBe(good);
+    expect(readAnswerPack(answerLink("https://x", { ...base, k: "short" }).split("/answer")[1])?.k).toBeUndefined();
+  });
+});
