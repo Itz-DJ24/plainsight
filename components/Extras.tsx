@@ -84,12 +84,13 @@ export function QuotePanel({ review }: { review: Review }) {
           {field("base", "Base build (₹)")}{field("page", "Per page (₹)")}{field("feature", "Per feature (₹)")}{field("setup", "Hosting setup (₹)")}{field("supportMonth", "Support / month (₹)")}
         </div>
       )}
-      <table className="w-full border-collapse text-sm">
+      <table className="w-full table-fixed border-collapse text-sm">
+        <colgroup><col /><col className="w-[88px] sm:w-[120px]" /><col className="w-[80px] sm:w-[100px]" /></colgroup>
         <tbody>
           {qt.lines.map((l, n) => (
             <tr key={n} className="border-b border-line align-top">
-              <td className="py-2 pr-3"><span className="font-semibold">{l.label}</span><span className="block truncate text-xs text-muted italic">{l.basis}</span></td>
-              <td className="py-2 pr-3 text-right whitespace-nowrap text-muted">{l.qty > 1 ? `${l.qty} × ${inr(l.rate)}` : ""}</td>
+              <td className="min-w-0 py-2 pr-3"><span className="block font-semibold break-words">{l.label}</span><span className="block truncate text-xs text-muted italic">{l.basis}</span></td>
+              <td className="py-2 pr-2 text-right text-xs whitespace-nowrap text-muted sm:text-sm">{l.qty > 1 ? `${l.qty} × ${inr(l.rate)}` : ""}</td>
               <td className="py-2 text-right font-semibold whitespace-nowrap">{inr(l.amount)}</td>
             </tr>
           ))}
