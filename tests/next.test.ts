@@ -92,3 +92,17 @@ describe("client answer link", () => {
     expect(readAnswerPack("#" + encodeURIComponent(JSON.stringify({ t: "x", q: [] })))).toBeNull();
   });
 });
+
+describe("conflict flags for revisions and support", () => {
+  it("flags a changed number of revision rounds and support period", async () => {
+    const v1 = await review("We need a website. 2 rounds of revisions. Support for 3 months.", { mask: true });
+    const v2 = await reply(v1, "Actually make it 3 rounds of revisions, and support for 6 months.", { mask: true });
+    expect(v2.items.find((i) => i.decision === 9)?.value).toBe("3 rounds of revisions");
+    expect(v2.items.find((i) => i.decision === 10)?.value).toBe("6 months");
+    expect(v2.conflicts?.map((c) => c.decision).sort()).toEqual([10, 9]);
+  });
+  it("concepts and revision rounds are different answers, not a conflict", async () => {
+    const r = await review("Need a logo for my cafe called Brew Theory. 3 concepts please, and 2 rounds of revisions.", { mask: true });
+    expect(r.conflicts ?? []).toHaveLength(0);
+  });
+});

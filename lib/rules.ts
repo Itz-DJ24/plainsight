@@ -247,19 +247,24 @@ export function rulesExtract(text: string): Proposal[] {
   }
 
   // 9 Done & revisions
+  // The first mention, plus later specific ones (a number), so a changed answer can be flagged.
+  let firstRev = true;
   for (const h of findAll(REVISIONS, text)) {
     const c = clauseAt(text, h.start);
     const numbered = NUMBER.test(h.value) || /\b\d+\s+(?:rounds?|concepts?)\b/i.test(c.text);
+    if (!firstRev && !NUMBER.test(h.value)) continue;
     propose(out, 9, "Revisions", h.value, NUMBER.test(h.value) ? h.quote : c.text, !numbered);
-    break;
+    firstRev = false;
   }
 
-  // 10 Support after launch
+  // 10 Support after launch: the first mention, plus later ones that give a period.
+  let firstSup = true;
   for (const h of findAll(SUPPORT, text)) {
     const c = clauseAt(text, h.start);
     const dur = DURATION.exec(c.text);
+    if (!firstSup && !dur) continue;
     propose(out, 10, "Support", dur ? dur[0] : h.value, c.text, !dur);
-    break;
+    firstSup = false;
   }
 
   // Hindi (Devanagari) basics: deliverable and budget words.

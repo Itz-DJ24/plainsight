@@ -131,8 +131,13 @@ export function runEngine(input: EngineInput): Review {
   }
   // Single-valued decisions keep one item: the latest confirmed one. A different earlier confirmed value is a conflict.
   const conflicts: Conflict[] = [];
-  for (const d of [6, 7] as DecisionId[]) {
-    const its = items.filter((i) => i.decision === d);
+  // Revisions and concepts share decision 9 but are different answers; each kind is single-valued.
+  const kindOf = (i: Item) => (i.decision === 9 && /concept/i.test(i.value + " " + (i.receipts[0]?.quote ?? "")) ? "concepts" : "");
+  const groups: { d: DecisionId; kind: string }[] = [
+    { d: 6, kind: "" }, { d: 7, kind: "" }, { d: 9, kind: "" }, { d: 9, kind: "concepts" }, { d: 10, kind: "" },
+  ];
+  for (const { d, kind } of groups) {
+    const its = items.filter((i) => i.decision === d && kindOf(i) === kind);
     if (its.length > 1) {
       const conf = its.filter((i) => i.status === "confirmed").sort((a, b) => (a.receipts[0]?.start ?? 0) - (b.receipts[0]?.start ?? 0));
       const keep = conf.length ? conf[conf.length - 1] : its[its.length - 1];
