@@ -15,11 +15,11 @@ import { Icon, Logo } from "./ui";
 
 const APP_SAMPLE = "We need an Android app for our gym where members can book classes and pay online. Login with phone OTP. Launch by 15 March. Budget ₹1.5 lakh.";
 
-const TEMPLATE_STYLE: Record<TemplateId, { grad: string; ring: string; dot: string; sample: string; icon: string }> = {
-  website: { grad: "from-[#3b2bb5] via-[#24195e] to-[#14101f]", ring: "hover:border-[#8b7bff]", dot: "bg-[#8b7bff]", sample: SAMPLES.bakery, icon: "file" },
-  app: { grad: "from-[#1d5fb8] via-[#163a6b] to-[#14101f]", ring: "hover:border-[#6fb2ff]", dot: "bg-[#6fb2ff]", sample: APP_SAMPLE, icon: "sliders" },
-  logo: { grad: "from-[#c8573a] via-[#6b2a26] to-[#14101f]", ring: "hover:border-[#ffb592]", dot: "bg-[#ffb592]", sample: SAMPLES.logo, icon: "spark" },
-  ecommerce: { grad: "from-[#1f7a5c] via-[#173f36] to-[#14101f]", ring: "hover:border-[#6fd3a8]", dot: "bg-[#6fd3a8]", sample: SAMPLES.store, icon: "check" },
+const TEMPLATE_STYLE: Record<TemplateId, { grad: string; accent: string; dot: string; sample: string; icon: string }> = {
+  website: { grad: "from-[#3b2bb5] via-[#24195e] to-[#14101f]", accent: "#8b7bff", dot: "bg-[#8b7bff]", sample: SAMPLES.bakery, icon: "file" },
+  app: { grad: "from-[#1d5fb8] via-[#163a6b] to-[#14101f]", accent: "#6fb2ff", dot: "bg-[#6fb2ff]", sample: APP_SAMPLE, icon: "sliders" },
+  logo: { grad: "from-[#c8573a] via-[#6b2a26] to-[#14101f]", accent: "#ffb592", dot: "bg-[#ffb592]", sample: SAMPLES.logo, icon: "spark" },
+  ecommerce: { grad: "from-[#1f7a5c] via-[#173f36] to-[#14101f]", accent: "#6fd3a8", dot: "bg-[#6fd3a8]", sample: SAMPLES.store, icon: "check" },
 };
 
 const TICKER = [...new Set(TEMPLATE_LIST.flatMap((t) => t.decisions.map((d) => d.short)))];
@@ -136,9 +136,34 @@ export default function Landing() {
         @keyframes ps-orbit { to { transform: rotate(360deg); } }
         @keyframes ps-marquee { to { transform: translateX(-50%); } }
         .ps-glow { animation: ps-drift 14s ease-in-out infinite; }
+        .ps-paper {
+          background-image:
+            url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .05 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"),
+            repeating-linear-gradient(to bottom, transparent 0 31px, rgba(255,255,255,.035) 31px 32px);
+        }
         .ps-orbit { animation: ps-orbit 90s linear infinite; transform-origin: 50% 50%; }
         .ps-marquee { animation: ps-marquee 40s linear infinite; }
-        @media (prefers-reduced-motion: reduce) { .ps-glow, .ps-orbit, .ps-marquee { animation: none !important; } }
+        @keyframes ps-tick { from { opacity: 0; transform: translateY(6px) scale(.96); } to { opacity: 1; transform: none; } }
+        @keyframes ps-scan { from { transform: translateY(-100%); } to { transform: translateY(400%); } }
+        .ps-card { transition: transform .35s cubic-bezier(.2,.8,.2,1), box-shadow .35s, border-color .35s, opacity .35s, filter .35s; }
+        .ps-card:hover, .ps-card:focus-visible { transform: translateY(-8px) scale(1.02); }
+        .ps-types:hover .ps-card:not(:hover) { opacity: .55; filter: saturate(.7); }
+        .ps-card .ps-spot { opacity: 0; transition: opacity .3s; background: radial-gradient(420px circle at var(--x, 50%) var(--y, 30%), rgba(255,255,255,.18), transparent 45%); }
+        .ps-card:hover .ps-spot { opacity: 1; }
+        .ps-card .ps-scan { opacity: 0; }
+        .ps-card:hover .ps-scan { opacity: 1; animation: ps-scan 1.6s ease-in-out infinite; }
+        .ps-card .ps-icon { transition: transform .45s cubic-bezier(.2,.8,.2,1); }
+        .ps-card:hover .ps-icon { transform: rotate(-12deg) scale(1.25); }
+        .ps-card .ps-list { max-height: 0; opacity: 0; transition: max-height .45s ease, opacity .3s; }
+        .ps-card:hover .ps-list, .ps-card:focus-visible .ps-list { max-height: 260px; opacity: 1; }
+        .ps-card:hover .ps-tick { animation: ps-tick .32s both; }
+        .ps-card .ps-preview { transition: opacity .25s, max-height .3s; max-height: 60px; }
+        .ps-card:hover .ps-preview, .ps-card:focus-visible .ps-preview { opacity: 0; max-height: 0; }
+        @media (hover: none) { .ps-card .ps-list { max-height: none; opacity: 1; } .ps-card .ps-preview { display: none; } }
+        @media (prefers-reduced-motion: reduce) {
+          .ps-glow, .ps-orbit, .ps-marquee, .ps-scan, .ps-tick { animation: none !important; }
+          .ps-card, .ps-card:hover { transform: none !important; }
+        }
       `}</style>
 
       {/* ------------ Header ------------ */}
@@ -157,67 +182,60 @@ export default function Landing() {
       <main id="main" tabIndex={-1} className="outline-none">
         {/* ------------ Hero ------------ */}
         <section aria-labelledby="hero-title" className="relative overflow-hidden">
-          <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-            <div className="ps-glow absolute -top-40 -left-32 h-[520px] w-[520px] rounded-full bg-[#5b47d6] opacity-40 blur-[120px]" />
-            <div className="ps-glow absolute top-40 right-[-160px] h-[460px] w-[460px] rounded-full bg-[#c8573a] opacity-30 blur-[120px]" style={{ animationDelay: "-5s" }} />
-            <div className="ps-glow absolute bottom-[-200px] left-1/3 h-[420px] w-[420px] rounded-full bg-[#1f7a5c] opacity-25 blur-[120px]" style={{ animationDelay: "-9s" }} />
-            <svg className="ps-orbit absolute top-1/2 left-1/2 h-[1100px] w-[1100px] -translate-x-1/2 -translate-y-1/2 opacity-40" viewBox="0 0 1100 1100" fill="none">
-              <ellipse cx="550" cy="550" rx="520" ry="210" stroke="#8b7bff" strokeWidth="1" transform="rotate(-18 550 550)" />
-              <ellipse cx="550" cy="550" rx="500" ry="190" stroke="#ffb592" strokeWidth="1" transform="rotate(32 550 550)" />
-              <ellipse cx="550" cy="550" rx="470" ry="230" stroke="#6fd3a8" strokeWidth="0.8" transform="rotate(78 550 550)" />
-            </svg>
-          </div>
+          <div aria-hidden="true" className="ps-paper pointer-events-none absolute inset-0" />
           <div className="relative mx-auto grid max-w-[1240px] items-center gap-12 px-5 pt-14 pb-20 sm:px-10 lg:grid-cols-[1.1fr_0.9fr] lg:pt-20 lg:pb-28">
             <div className="flex flex-col gap-6">
-              <span className="self-start rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 text-[13px] font-semibold tracking-wide text-lav backdrop-blur">For freelancers and small studios · English, Hinglish, Hindi</span>
+              <span className="self-start font-mono text-[12.5px] tracking-[0.06em] text-soft uppercase">For freelancers &amp; small studios — English, Hinglish, Hindi</span>
               <h1 id="hero-title" className="m-0 font-serif text-[42px] leading-[1.04] font-bold tracking-tight text-balance sm:text-[60px] xl:text-[72px]">
-                Every requirement quoted. Every gap in <span className="bg-gradient-to-r from-peach via-[#ff8f9c] to-lav bg-clip-text text-transparent">plain sight.</span>
+                Every requirement quoted. Every gap in{" "}
+                <span className="relative inline-block whitespace-nowrap text-peach">
+                  plain sight.
+                  <svg aria-hidden="true" viewBox="0 0 300 18" preserveAspectRatio="none" className="absolute -bottom-2 left-0 h-[0.32em] w-full text-peach/80">
+                    <path d="M2 12 C 60 4, 110 15, 160 9 S 250 5, 298 10" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" />
+                  </svg>
+                </span>
               </h1>
               <p className="m-0 max-w-[560px] text-[18px] leading-relaxed text-soft">
                 Paste a vague client request. Plainsight shows what the client actually confirmed, what is still unclear, what is missing — and the questions to ask before you quote. When they reply, the brief updates.
               </p>
               <div className="flex flex-wrap gap-3">
-                <Link href="/app?demo=1" className="inline-flex h-[52px] items-center gap-2.5 rounded-xl bg-gradient-to-r from-[#ff8f6b] to-[#8b5cf6] px-6 text-base font-bold text-white no-underline shadow-[0_10px_40px_rgba(139,92,246,0.35)] hover:text-white hover:brightness-110">
+                <Link href="/app?demo=1" className="inline-flex h-[52px] items-center gap-2.5 rounded-lg bg-peach px-6 text-base font-bold text-night no-underline hover:bg-[#ffc4a8] hover:text-night">
                   See it in 60 seconds <Icon name="arrow" strokeWidth={2.2} />
                 </Link>
-                <button type="button" onClick={goTry} className="inline-flex h-[52px] cursor-pointer items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-6 text-base font-semibold text-white hover:bg-white/10">
+                <button type="button" onClick={goTry} className="inline-flex h-[52px] cursor-pointer items-center gap-2 rounded-lg border border-white/25 bg-transparent px-6 text-base font-semibold text-white hover:border-white/50">
                   Try it on this page <Icon name="chev" />
                 </button>
               </div>
               <span className="flex items-center gap-2 text-sm text-soft"><Icon name="lock" size={16} className="text-lav" />No sign-up. Reviews stay in your browser.</span>
             </div>
 
-            {/* Live card: the real engine on the sample request */}
-            <figure className="m-0 flex flex-col gap-4 rounded-[22px] border border-white/10 bg-night-2/80 p-6 shadow-[0_30px_80px_rgba(0,0,0,0.5)] backdrop-blur">
-              <figcaption className="flex items-center justify-between gap-3 text-[13px] font-semibold text-soft">
-                <span className="flex items-center gap-2"><span className="h-2 w-2 animate-pulse rounded-full bg-[#3fbf8a]" />Live · checked in your browser</span>
-                <span>{heroReview ? `${heroReview.wordCount} words` : "…"}</span>
-              </figcaption>
-              <blockquote className="m-0 rounded-xl border border-white/10 bg-night/60 p-4 text-[15px] leading-relaxed text-[#e9e4f5]">“{SAMPLES.bakery}”</blockquote>
-              {heroReview ? (
-                <>
-                  <Bar a={heroReview.coverage.answered} u={heroReview.coverage.unclear} m={heroReview.coverage.missing} />
-                  <div className="grid grid-cols-3 gap-2">
-                    {(["confirmed", "unclear", "missing"] as const).map((k) => {
-                      const n = k === "confirmed" ? heroReview.coverage.answered : k === "unclear" ? heroReview.coverage.unclear : heroReview.coverage.missing;
-                      return (
-                        <div key={k} className={`flex flex-col gap-0.5 rounded-xl border ${tone[k].border} ${tone[k].bg} px-3 py-2.5`}>
-                          <span className={`font-serif text-[26px] leading-none font-bold ${tone[k].text}`}>{n}</span>
-                          <span className="text-xs font-semibold text-soft">{tone[k].label}</span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                  <div className="flex flex-col gap-1.5">
-                    <span className="text-xs font-bold tracking-[0.1em] text-lav">ASK FIRST</span>
-                    {heroReview.questions.slice(0, 2).map((q, n) => (
-                      <span key={q.id} className="flex gap-2 text-[14px] leading-snug"><span className="font-serif font-bold text-peach">{n + 1}</span>{q.text}</span>
-                    ))}
-                  </div>
-                </>
-              ) : (
-                <div className="h-40" aria-hidden="true" />
-              )}
+            {/* The sample request, marked up the way a careful freelancer would — by the real engine, in the browser */}
+            <figure className="m-0 lg:rotate-[0.6deg]">
+              <div className="relative rounded-[4px] bg-[#f6f1e6] px-6 pt-5 pb-6 text-ink shadow-[0_1px_0_rgba(0,0,0,0.25),0_24px_50px_-18px_rgba(0,0,0,0.7)]">
+                <span aria-hidden="true" className="absolute top-0 bottom-0 left-[34px] w-px bg-[#e7a7a0]" />
+                <figcaption className="mb-3 flex items-baseline justify-between gap-3 pl-5 font-mono text-[11.5px] tracking-[0.06em] text-[#7a7184] uppercase">
+                  <span>Client message</span>
+                  <span>{heroReview ? `${heroReview.wordCount} words · checked just now` : "checking…"}</span>
+                </figcaption>
+                <p className="m-0 pl-5 font-serif text-[17px] leading-[1.75]">
+                  {heroReview ? <Marked r={heroReview} /> : SAMPLES.bakery}
+                </p>
+                {heroReview && (
+                  <>
+                    <div className="mt-4 ml-5 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-dashed border-[#cfc6b6] pt-3 font-mono text-[12.5px] text-[#4a4357]">
+                      <span><span className="mr-1.5 inline-block h-2.5 w-2.5 rounded-sm bg-[#9fdcb9] align-middle" />{heroReview.coverage.answered} confirmed</span>
+                      <span><span className="mr-1.5 inline-block h-2.5 w-2.5 rounded-sm bg-[#ffd86b] align-middle" />{heroReview.coverage.unclear} unclear</span>
+                      <span className="text-[#a3352d]">{heroReview.coverage.missing} missing: {heroReview.gaps.map((g) => g.label.toLowerCase()).join(", ")}</span>
+                    </div>
+                    <div className="mt-3 ml-5 flex flex-col gap-1">
+                      <span className="font-mono text-[11.5px] tracking-[0.06em] text-[#7a7184] uppercase">Ask first</span>
+                      {heroReview.questions.slice(0, 2).map((q, n) => (
+                        <span key={q.id} className="font-serif text-[15px] leading-snug italic"><span className="mr-1.5 not-italic font-bold text-[#a3352d]">{n + 1}.</span>{q.text}</span>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </div>
             </figure>
           </div>
         </section>
@@ -319,16 +337,16 @@ export default function Landing() {
         </section>
 
         {/* ------------ Delivered ------------ */}
-        <section id="delivered" aria-labelledby="delivered-title" className="border-t border-white/10 bg-gradient-to-b from-night-2 to-night">
+        <section id="delivered" aria-labelledby="delivered-title" className="border-t border-white/10 bg-night-2">
           <div className="mx-auto flex max-w-[1240px] flex-col gap-10 px-5 py-20 sm:px-10">
             <SectionHead id="delivered-title" kicker="NEW IN THE FINAL BUILD" title="The brief keeps working after the first message." sub="Three improvements, each one you can run here in a click." />
             <div className="grid gap-4 md:grid-cols-3">
               {[
-                { n: "01", t: "Client answer loop", d: "Paste the client's reply and get version 2. Quotes from the reply are tagged, a clearer answer settles an unclear one, and “can wait for phase 2” becomes Not in this version. The sample goes from 3 to 10 of 10.", cta: "Run the answer loop", go: runAnswerLoop, c: "from-peach/25" },
-                { n: "02", t: "Project-type templates", d: "Website, mobile app, logo & branding and online store — each with its own decisions and questions. Detected automatically; switching re-scores instantly, with no new request.", cta: "Switch the sample to an app", go: () => load(SAMPLES.bakery, "app"), c: "from-[#6fb2ff]/25" },
-                { n: "03", t: "Hindi and Hinglish", d: "“Shayad baad mein” stays Unclear, “agle hafte tak” has no date, Devanagari digits are read. The Hinglish sample gets exactly the same labels as the English one.", cta: "Load the Hinglish sample", go: () => load(SAMPLES.hinglish), c: "from-[#6fd3a8]/25" },
+                { n: "01", t: "Client answer loop", d: "Paste the client's reply and get version 2. Quotes from the reply are tagged, a clearer answer settles an unclear one, and “can wait for phase 2” becomes Not in this version. The sample goes from 3 to 10 of 10.", cta: "Run the answer loop", go: runAnswerLoop, c: "#ffb592" },
+                { n: "02", t: "Project-type templates", d: "Website, mobile app, logo & branding and online store — each with its own decisions and questions. Detected automatically; switching re-scores instantly, with no new request.", cta: "Switch the sample to an app", go: () => load(SAMPLES.bakery, "app"), c: "#6fb2ff" },
+                { n: "03", t: "Hindi and Hinglish", d: "“Shayad baad mein” stays Unclear, “agle hafte tak” has no date, Devanagari digits are read. The Hinglish sample gets exactly the same labels as the English one.", cta: "Load the Hinglish sample", go: () => load(SAMPLES.hinglish), c: "#6fd3a8" },
               ].map((x) => (
-                <article key={x.n} className={`flex flex-col gap-3 rounded-[20px] border border-white/10 bg-gradient-to-b ${x.c} to-transparent p-6`}>
+                <article key={x.n} className="flex flex-col gap-3 rounded-[10px] border border-white/10 border-t-2 bg-night-2 p-6" style={{ borderTopColor: x.c }}>
                   <span className="font-serif text-[40px] leading-none font-bold text-white/25">{x.n}</span>
                   <h3 className="m-0 text-[20px] font-bold">{x.t}</h3>
                   <p className="m-0 flex-1 text-[15px] leading-relaxed text-soft">{x.d}</p>
@@ -343,21 +361,10 @@ export default function Landing() {
         <section id="types" aria-labelledby="types-title">
           <div className="mx-auto flex max-w-[1240px] flex-col gap-10 px-5 py-20 sm:px-10">
             <SectionHead id="types-title" kicker="PROJECT TYPES" title="Pick a project. Get the right checklist." sub="Click a card to load a sample of that type into the playground." />
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              {TEMPLATE_LIST.map((t, i) => {
-                const st = TEMPLATE_STYLE[t.id];
-                return (
-                  <button key={t.id} type="button" onClick={() => load(st.sample)} className={`group relative flex min-h-[300px] cursor-pointer flex-col justify-between overflow-hidden rounded-[20px] border border-white/10 bg-gradient-to-b ${st.grad} p-5 text-left text-white ${st.ring} sm:min-h-[360px]`}>
-                    <span className="flex items-center justify-between text-xs font-bold text-white/60">0{i + 1}<Icon name={st.icon} size={26} className="text-white/80" /></span>
-                    <span className="flex flex-col gap-2">
-                      <span className="flex items-center gap-2 text-xs font-bold tracking-[0.1em] text-white/70"><span className={`h-2 w-2 rounded-full ${st.dot}`} />{t.decisions.length} DECISIONS</span>
-                      <span className="font-serif text-[26px] leading-tight font-bold sm:text-[30px]">{t.name}</span>
-                      <span className="text-[13px] leading-snug text-white/70">{t.decisions.slice(1, 6).map((d) => d.short).join(" · ")}…</span>
-                      <span className="mt-1 inline-flex items-center gap-1.5 text-[13px] font-bold text-white/90 group-hover:underline">Try a sample <Icon name="arrow" size={14} /></span>
-                    </span>
-                  </button>
-                );
-              })}
+            <div className="ps-types grid grid-cols-2 gap-3 lg:grid-cols-4">
+              {TEMPLATE_LIST.map((t, i) => (
+                <TypeCard key={t.id} t={t} i={i} active={shown?.template === t.id} onPick={() => load(TEMPLATE_STYLE[t.id].sample)} />
+              ))}
             </div>
           </div>
         </section>
@@ -418,7 +425,7 @@ export default function Landing() {
           <div className="mx-auto grid max-w-[1240px] grid-cols-2 gap-6 px-5 py-12 sm:px-10 lg:grid-cols-4">
             {[["48", "automated tests, all passing"], ["4", "project types with their own checklists"], ["3", "languages: English, Hinglish, Hindi"], ["0", "items shown without a quote — by design"]].map(([n, l]) => (
               <div key={l} className="flex flex-col gap-1">
-                <span className="bg-gradient-to-r from-peach to-lav bg-clip-text font-serif text-[48px] leading-none font-bold text-transparent">{n}</span>
+                <span className="font-serif text-[48px] leading-none font-bold text-peach">{n}</span>
                 <span className="text-[14px] text-soft">{l}</span>
               </div>
             ))}
@@ -449,7 +456,7 @@ export default function Landing() {
 
         {/* ------------ Final CTA ------------ */}
         <section aria-labelledby="cta-title" className="relative overflow-hidden border-t border-white/10">
-          <div aria-hidden="true" className="ps-glow pointer-events-none absolute top-0 left-1/2 h-[380px] w-[680px] -translate-x-1/2 rounded-full bg-[#5b47d6] opacity-30 blur-[120px]" />
+          <div aria-hidden="true" className="ps-paper pointer-events-none absolute inset-0" />
           <div className="relative mx-auto flex max-w-[1240px] flex-col items-center gap-5 px-5 py-24 text-center sm:px-10">
             <h2 id="cta-title" className="m-0 max-w-[780px] font-serif text-[32px] leading-tight font-bold text-balance sm:text-[48px]">Paste your next request before you send a quote.</h2>
             <p className="m-0 text-[17px] text-soft">No sign-up. Works on laptop and phone.</p>
@@ -475,6 +482,70 @@ export default function Landing() {
         <Link href="/app?demo=1" className="flex h-12 flex-1 items-center justify-center rounded-xl border border-white/20 text-[15px] font-semibold text-white no-underline hover:text-white">60-second demo</Link>
       </div>
     </div>
+  );
+}
+
+/** The request with marker-style highlights from the engine's receipts. */
+function Marked({ r }: { r: Review }) {
+  const marks = r.items
+    .filter((i) => i.decision !== null)
+    .flatMap((i) => i.receipts.map((x) => ({ x, ok: i.status === "confirmed" })))
+    .sort((a, b) => a.x.start - b.x.start);
+  const out: React.ReactNode[] = [];
+  let pos = 0;
+  marks.forEach(({ x, ok }, n) => {
+    if (x.start < pos) return;
+    if (x.start > pos) out.push(r.text.slice(pos, x.start));
+    out.push(
+      <mark key={n} className={`rounded-[2px] px-[2px] text-ink ${ok ? "bg-[#9fdcb9]/80" : "bg-[#ffd86b]/85 underline decoration-[#b7791f] decoration-wavy decoration-1 underline-offset-[5px]"}`}>
+        {r.text.slice(x.start, x.end)}
+      </mark>,
+    );
+    pos = x.end;
+  });
+  if (pos < r.text.length) out.push(r.text.slice(pos));
+  return <>{out}</>;
+}
+
+function TypeCard({ t, i, active, onPick }: { t: (typeof TEMPLATE_LIST)[number]; i: number; active: boolean; onPick: () => void }) {
+  const st = TEMPLATE_STYLE[t.id];
+  return (
+    <button
+      type="button"
+      onClick={onPick}
+      onMouseMove={(e) => {
+        const r = e.currentTarget.getBoundingClientRect();
+        e.currentTarget.style.setProperty("--x", `${e.clientX - r.left}px`);
+        e.currentTarget.style.setProperty("--y", `${e.clientY - r.top}px`);
+      }}
+      aria-pressed={active}
+      aria-label={`${t.name}: ${t.decisions.length} decisions. Load a sample into the playground.`}
+      style={{ ["--accent" as string]: st.accent }}
+      className={`ps-card group relative flex min-h-[320px] cursor-pointer flex-col justify-between overflow-hidden rounded-[20px] border bg-gradient-to-b ${st.grad} p-5 text-left text-white hover:border-[var(--accent)] hover:shadow-[0_24px_60px_-12px_var(--accent)] sm:min-h-[380px] ${active ? "border-[var(--accent)] shadow-[0_0_0_1px_var(--accent),0_18px_50px_-14px_var(--accent)]" : "border-white/10"}`}
+    >
+      <span aria-hidden="true" className="ps-spot pointer-events-none absolute inset-0" />
+      <span aria-hidden="true" className="ps-scan pointer-events-none absolute inset-x-0 top-0 h-1/4 bg-gradient-to-b from-transparent via-white/10 to-transparent" />
+      <span className="relative flex items-center justify-between text-xs font-bold text-white/60">
+        <span className="flex items-center gap-2">
+          0{i + 1}
+          {active && <span className="rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-bold tracking-[0.08em] text-night">IN PLAYGROUND</span>}
+        </span>
+        <Icon name={st.icon} size={26} className="ps-icon text-white/80" />
+      </span>
+      <span className="relative flex flex-col gap-2">
+        <span className="flex items-center gap-2 text-xs font-bold tracking-[0.1em] text-white/70"><span className={`h-2 w-2 rounded-full ${st.dot} ${active ? "animate-pulse" : ""}`} />{t.decisions.length} DECISIONS</span>
+        <span className="font-serif text-[26px] leading-tight font-bold sm:text-[30px]">{t.name}</span>
+        <span className="ps-preview text-[13px] leading-snug text-white/70">{t.decisions.slice(1, 6).map((d) => d.short).join(" · ")}…</span>
+        <span className="ps-list flex flex-wrap gap-1.5 overflow-hidden">
+          {t.decisions.map((d, k) => (
+            <span key={d.id} className="ps-tick inline-flex items-center gap-1 rounded-md border border-white/20 bg-black/25 px-1.5 py-0.5 text-[11px] font-semibold text-white/90" style={{ animationDelay: `${k * 45}ms` }}>
+              <Icon name="check" size={11} strokeWidth={2.6} className="text-[var(--accent)]" />{d.short}
+            </span>
+          ))}
+        </span>
+        <span className="mt-1 inline-flex items-center gap-1.5 text-[13px] font-bold text-white/90">{active ? "Loaded — scroll up to edit" : "Try a sample"} <Icon name="arrow" size={14} className="transition-transform group-hover:translate-x-1" /></span>
+      </span>
+    </button>
   );
 }
 
