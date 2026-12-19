@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { Review } from "@/lib/types";
+import { TEMPLATES } from "@/lib/templates";
 import { clearAll, clearReviews, deleteReview, getReviews, getSettings, saveSettings, type Settings } from "@/lib/store";
 import { AppShell } from "./AppShell";
 import { Icon, btnClass } from "./ui";
@@ -16,15 +17,16 @@ function download(name: string, text: string, type = "application/json") {
 }
 
 function Counts({ r }: { r: Review }) {
-  const c = r.items.filter((i) => i.status === "confirmed").length;
-  const u = r.items.filter((i) => i.status === "unclear").length;
-  const m = r.gaps.length;
+  // Decisions, not items: the same numbers as the coverage bar.
+  const c = r.coverage.answered;
+  const u = r.coverage.unclear;
+  const m = r.coverage.missing;
   const b = (cls: string, n: number, t: string) => (
     <span title={t} className={`flex h-[30px] min-w-[30px] items-center justify-center rounded-lg text-[13px] font-bold ${cls}`}>{n}</span>
   );
   return (
-    <span role="img" aria-label={`${c} confirmed, ${u} unclear, ${m} missing`} className="flex gap-1">
-      {b("bg-ok-bg text-ok", c, "Confirmed")}{b("bg-warn-bg text-warn", u, "Unclear")}{b("bg-miss-bg text-miss", m, "Missing")}
+    <span role="img" aria-label={`${c} answered, ${u} unclear, ${m} missing decisions`} className="flex gap-1">
+      {b("bg-ok-bg text-ok", c, "Decisions answered")}{b("bg-warn-bg text-warn", u, "Decisions unclear")}{b("bg-miss-bg text-miss", m, "Decisions missing")}
     </span>
   );
 }
@@ -82,9 +84,12 @@ export default function HistorySettings() {
             {reviews.map((r) => (
               <li key={r.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-[18px] gap-y-2 rounded-xl border border-line bg-white px-[18px] py-4 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
                 <div className="flex min-w-0 flex-col gap-1">
-                  <Link href={`/app?step=review&id=${r.id}`} className="truncate text-base font-semibold text-ink no-underline hover:text-violet">{r.title}</Link>
+                  <span className="flex min-w-0 items-center gap-2">
+                    <Link href={`/app?step=review&id=${r.id}`} className="truncate text-base font-semibold text-ink no-underline hover:text-violet">{r.title}</Link>
+                    {(r.version ?? 1) > 1 && <span className="shrink-0 rounded-full bg-peach-soft px-2 py-0.5 text-[11px] font-bold text-peach-ink">v{r.version} · after reply</span>}
+                  </span>
                   <span className="text-[13px] text-muted">
-                    {new Date(r.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short" })} · {r.wordCount} words · {r.questions.length} questions · {r.mode === "rules" ? "rules only" : "AI + rules"}
+                    {new Date(r.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short" })} · {TEMPLATES[r.template ?? "website"]?.name ?? "Website"} · {r.wordCount} words · {r.questions.length} questions · {r.mode === "rules" ? "rules only" : "AI + rules"}
                   </span>
                 </div>
                 <Counts r={r} />
