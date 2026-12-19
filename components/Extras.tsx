@@ -168,7 +168,7 @@ export function ScopePanel({ review, onSign, settings }: { review: Review; onSig
       ) : (
         <>
           <span className="text-[13px] leading-snug text-muted">Paste a new message from the client. Plainsight checks it the same way and shows what is new or changed compared with the agreed brief.</span>
-          <textarea aria-label="New client message" value={text} onChange={(e) => setText(e.target.value)} maxLength={6000} placeholder="e.g. Can we also add online orders and a blog? And could it be live by 10 December?" className="h-28 w-full resize-y rounded-xl border-[1.5px] border-line-strong bg-paper px-3.5 py-3 text-[15px] leading-relaxed text-ink outline-none focus:border-violet" />
+          <textarea aria-label="New client message" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && !busy && text.trim().length >= 3) void check(); }} maxLength={6000} placeholder="e.g. Can we also add online orders and a blog? And could it be live by 10 December?" className="h-28 w-full resize-y rounded-xl border-[1.5px] border-line-strong bg-paper px-3.5 py-3 text-[15px] leading-relaxed text-ink outline-none focus:border-violet" />
           {err && <p role="alert" className="m-0 rounded-[10px] bg-miss-bg px-3.5 py-2.5 text-sm font-medium text-miss">{err}</p>}
           <div className="flex flex-wrap gap-2">
             <button type="button" disabled={busy || text.trim().length < 3} onClick={check} className={btnClass("primary", "h-10")}>{busy ? "Checking…" : "Check against brief"}</button>

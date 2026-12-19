@@ -27,8 +27,9 @@ async function propose(text: string, ai: AiExtractor | null | undefined) {
         model = res.model;
         mode = res.fallback ? "ai-fallback" : "ai";
       } else notes.push("AI was unavailable, so this review used rules only.");
-    } catch {
-      notes.push("AI was unavailable, so this review used rules only.");
+    } catch (e) {
+      const why = (e as Error).message;
+      notes.push(`The AI was skipped this time${why ? ` (${why})` : ""}, so the rules finished the review. Results are complete; Missing items are marked “not checked by AI”.`);
     }
   } else notes.push("No AI key is configured, so this review used rules only.");
   return { proposals: [...rules, ...aiProps], mode, model, notes };

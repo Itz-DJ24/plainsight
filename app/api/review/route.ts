@@ -40,6 +40,12 @@ export async function GET() {
     ok: true,
     ai: Boolean(ai),
     primary: process.env.GEMINI_API_KEY ? process.env.MODEL_PRIMARY || "gemini-3.8-flash" : null,
-    fallback: process.env.GROQ_API_KEY ? process.env.MODEL_FALLBACK || "openai/gpt-oss-120b" : null,
+    fallback:
+      [
+        process.env.ANTHROPIC_API_KEY ? process.env.MODEL_CLAUDE || "claude-haiku-5-5" : null,
+        process.env.GROQ_API_KEY ? process.env.MODEL_FALLBACK || "openai/gpt-oss-120b" : null,
+      ]
+        .filter(Boolean)
+        .join(" → ") || null,
   });
 }

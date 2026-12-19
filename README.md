@@ -46,6 +46,7 @@ Reviews and settings are saved in your browser only. There is no account and no 
 | Scope tracker | Mark the brief as agreed, then paste any new client message. Each requirement is shown as **New** (not in the agreed scope), **Changed** (was X) or **Already in scope**, with a ready change-request message. |
 | Client answer link | `/answer#…`: the selected questions travel inside the link. The client types answers and sends them back by WhatsApp or copy, and you paste them into *Client replied?*. Nothing is stored on a server. Hinglish wording for Hinglish clients. |
 | History & settings | Past reviews and versions, masking on/off, AI or rules-only |
+| Accessibility | Skip link, visible keyboard focus, Esc closes panels, Ctrl/Cmd + Enter submits the request, reply and scope check, and busy states on buttons |
 | Reliability | Rate limit (about 20 reviews per 10 minutes per client), input caps (6,000 characters), JSON and schema validation, migration of older saved reviews, AI → fallback → rules-only |
 
 ## How it works
@@ -67,7 +68,7 @@ Paste (you) → Mask → Segment (code) → Extract (AI proposes + rules) → Ve
 
 **Templates:** core decisions 1–10 come from the shared extractor. Template-only decisions 11–20 (platforms, accounts, brand name, colours, files, rights, catalogue, payments, shipping, admin) come from `lib/extras.ts`. Both run on every review, so `applyTemplate(review, type)` is a pure function used by the server and the browser.
 
-**Models:** Gemini (`MODEL_PRIMARY`, default `gemini-3.8-flash`) is used first. If it fails, Groq (`MODEL_FALLBACK`, default `openai/gpt-oss-120b`) is used. If both fail, or no key is set, Plainsight runs **rules-only**: a deterministic extractor still produces a full review, and every Missing item is labelled *not checked by AI*.
+**Models:** Gemini (`MODEL_PRIMARY`, default `gemini-3.8-flash`) is used first. If it fails, Claude (`ANTHROPIC_API_KEY`, `MODEL_CLAUDE`, default `claude-haiku-5-5`, structured output through a forced tool call) is tried next, then Groq (`MODEL_FALLBACK`, default `openai/gpt-oss-120b`). Only the keys you set are used. A busy Gemini gets one quick retry. When the AI is skipped, the review says why in plain words (for example "Gemini busy or out of free quota"). If both fail, or no key is set, Plainsight runs **rules-only**: a deterministic extractor still produces a full review, and every Missing item is labelled *not checked by AI*.
 
 **Privacy:** by default, emails, phone numbers and self-introduced names are masked before the request (or reply) is sent anywhere.
 
@@ -91,7 +92,7 @@ lib/scope.ts             scope tracker comparison, client answer link encode/dec
 lib/store.ts             browser storage + migration
 app/answer/               client-facing answer page
 components/              app shell, steps, template bar, version banner, reply panel, Why panel, quote/scope/share (Extras.tsx)
-tests/                   46 tests
+tests/                   48 tests
 ```
 
 ## Run locally
@@ -101,7 +102,7 @@ git clone https://github.com/Itz-DJ24/plainsight && cd plainsight
 npm install
 cp .env.example .env.local   # optional: add GEMINI_API_KEY / GROQ_API_KEY
 npm run dev                  # http://localhost:3000
-npm test                     # 46 tests
+npm test                     # 48 tests
 npm run lint                 # type check
 npm run build && npm start   # production build
 ```
@@ -110,9 +111,9 @@ Without keys the app runs fully in rules-only mode. `AI_TIMEOUT_MS` (default 120
 
 ## Testing
 
-`npm test` runs 46 Vitest tests:
+`npm test` runs 48 Vitest tests:
 
-- **Engine and guarantees:** the bakery numbers (3/3/4, question scores), G1 and G2, approximate matches, dropped AI quotes, masking, AI fallback with a mocked `fetch`
+- **Engine and guarantees:** the bakery numbers (3/3/4, question scores), G1 and G2, approximate matches, dropped AI quotes, masking, AI fallback with a mocked `fetch` (Gemini → Claude → Groq → rules, with plain-language reasons)
 - **Variety:** app, e-commerce, logo, deadline vs support durations, hosting owner
 - **Round 3:** the answer loop (10/10 with reply receipts, *not in this version*, version 3, vague replies stay Unclear), templates (detection, logo/e-commerce rules, pure switching), Hinglish/Hindi (detection, same coverage as English, Devanagari digits)
 - **Robustness:** noisy, emoji-only, very long and HTML input

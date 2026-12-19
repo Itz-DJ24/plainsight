@@ -303,6 +303,8 @@ function MobileBottom({ step, review, loading, text, onRun }: { step: Step; revi
 
 function PasteStep({ text, setText, settings, loading, error, onRun }: { text: string; setText: (s: string) => void; settings: Settings; loading: boolean; error: string | null; onRun: () => void }) {
   const words = wordCount(text);
+  const [firstVisit, setFirstVisit] = useState(false);
+  useEffect(() => setFirstVisit(getReviews().length === 0), []);
   const sampleBtn = (label: string, value: string) => {
     const on = text === value;
     return (
@@ -314,6 +316,13 @@ function PasteStep({ text, setText, settings, loading, error, onRun }: { text: s
   return (
     <div className="grid gap-6 p-4 lg:grid-cols-[minmax(0,1fr)_360px] lg:px-8 lg:py-7">
       <div className="flex min-w-0 flex-col gap-5">
+        {firstVisit && !text && (
+          <aside aria-label="Getting started" className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[14px] border border-violet/30 bg-violet-soft px-4 py-3 text-sm text-ink">
+            <Icon name="info" size={17} className="shrink-0 text-violet" />
+            <span className="min-w-0 flex-1"><strong>New here?</strong> Paste a client&apos;s message, or try a sample below. To see the whole journey (request → client reply → updated brief), watch the demo.</span>
+            <Link href="/app?demo=1" className={btnClass("primary", "h-9")}>See it in 60 seconds</Link>
+          </aside>
+        )}
         <section className="flex flex-col gap-3.5 lg:rounded-2xl lg:border lg:border-line lg:bg-white lg:p-6">
           <div className="flex flex-col gap-3">
             <div className="flex flex-col gap-1">
@@ -358,7 +367,7 @@ function PasteStep({ text, setText, settings, loading, error, onRun }: { text: s
           </Link>
           {error && <p role="alert" className="m-0 rounded-[10px] bg-miss-bg px-3.5 py-2.5 text-sm font-medium text-miss">{error}</p>}
           <div className="hidden items-center gap-4 border-t border-line pt-4 lg:flex">
-            <button type="button" onClick={onRun} disabled={loading || words === 0} className={btnClass("primary", "h-12")}>
+            <button type="button" aria-busy={loading} onClick={onRun} disabled={loading || words === 0} className={btnClass("primary", "h-12")}>
               {loading ? "Reviewing…" : "Run review"} {!loading && <Icon name="arrow" size={17} strokeWidth={2} />}
             </button>
             <span className="text-[13px] text-muted">{loading ? "Extracting, then checking every quote against your text." : "AI suggests items. Code checks each one against your text. Ctrl + Enter also runs it."}</span>
@@ -609,7 +618,7 @@ function ReviewStep({ review, onSelect, onTemplate }: { review: Review; onSelect
     <div className="flex flex-col gap-3 p-4 lg:gap-[18px] lg:px-8 lg:pt-6 lg:pb-7">
       {review.notes.length > 0 && review.mode === "rules" && (
         <p className="m-0 flex items-center gap-2 rounded-[10px] border border-line bg-white px-3.5 py-2 text-[13px] text-muted">
-          <Icon name="info" size={16} className="text-violet" /> {review.notes[0]} Missing items are shown as “not checked by AI”.
+          <Icon name="info" size={16} className="shrink-0 text-violet" /> <span>{review.notes[0]}{/not checked by AI/.test(review.notes[0]) ? "" : " Missing items are shown as “not checked by AI”."}</span>
         </p>
       )}
       <VersionBanner review={review} />
@@ -854,13 +863,16 @@ function ReplyPanel({ review, onReply, loading, error }: { review: Review; onRep
         aria-label="Client's reply"
         value={answer}
         onChange={(e) => setAnswer(e.target.value)}
+        onKeyDown={(e) => {
+          if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && !loading && answer.trim().length >= 2) onReply(answer);
+        }}
         maxLength={6000}
         placeholder="e.g. Thanks! We need it live by 20 December. Budget is ₹25,000…"
         className="h-32 w-full resize-y rounded-xl border-[1.5px] border-line-strong bg-paper px-3.5 py-3 text-[15px] leading-relaxed text-ink outline-none focus:border-violet"
       />
       {error && <p role="alert" className="m-0 rounded-[10px] bg-miss-bg px-3.5 py-2.5 text-sm font-medium text-miss">{error}</p>}
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" disabled={loading || answer.trim().length < 2} onClick={() => onReply(answer)} className={btnClass("primary", "h-11")}>
+        <button type="button" aria-busy={loading} disabled={loading || answer.trim().length < 2} onClick={() => onReply(answer)} className={btnClass("primary", "h-11")}>
           {loading ? "Updating…" : "Update brief"} {!loading && <Icon name="arrow" size={17} strokeWidth={2} />}
         </button>
         {isBakery && (review.version ?? 1) === 1 && (

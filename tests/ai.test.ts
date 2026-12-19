@@ -52,3 +52,26 @@ describe("AI layer", () => {
 
   it("no keys → rules only", () => expect(aiFromEnv({})).toBeNull());
 });
+
+describe("AI layer: Claude and failure reasons", () => {
+  it("uses Claude's tool call when Gemini is busy", async () => {
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", async (url: string) => {
+      calls.push(url);
+      if (url.includes("generativelanguage")) return new Response("{}", { status: 429 });
+      return new Response(JSON.stringify({ content: [{ type: "tool_use", name: "propose_items", input: ITEMS }] }), { status: 200 });
+    });
+    const ai = aiFromEnv({ GEMINI_API_KEY: "g", ANTHROPIC_API_KEY: "c" });
+    const r = await review(TEXT, { mask: false, ai });
+    expect(r.mode).toBe("ai-fallback");
+    expect(r.model).toBe("claude-haiku-5-5");
+    expect(calls.some((u) => u.includes("api.anthropic.com"))).toBe(true);
+    expect(r.dropped.map((d) => d.value)).toContain("loyalty points");
+  });
+  it("explains in plain words why the AI was skipped", async () => {
+    vi.stubGlobal("fetch", async () => new Response("{}", { status: 429 }));
+    const r = await review(TEXT, { mask: false, ai: aiFromEnv({ GEMINI_API_KEY: "g", GROQ_API_KEY: "q" }) });
+    expect(r.mode).toBe("rules");
+    expect(r.notes[0]).toMatch(/Gemini busy or out of free quota; Groq busy or out of free quota/);
+  });
+});

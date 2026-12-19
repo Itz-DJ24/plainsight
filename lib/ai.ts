@@ -70,6 +70,23 @@ function toProposals(json: unknown): Proposal[] {
   }));
 }
 
+/** A provider failure with a reason a person can read. */
+export class AiError extends Error {
+  constructor(public provider: string, public status: number | "timeout" | "format") {
+    super(`${provider} ${status}`);
+  }
+  get reason(): string {
+    const s = this.status;
+    if (s === "timeout") return "too slow (over the time limit)";
+    if (s === "format") return "returned an unreadable answer";
+    if (s === 429) return "busy or out of free quota";
+    if (s === 500 || s === 502 || s === 503 || s === 504) return "temporarily overloaded";
+    if (s === 401 || s === 403) return "key rejected";
+    if (s === 404) return "model not found";
+    return `error ${s}`;
+  }
+}
+
 /** A slow model should not keep the user waiting: after this, the review finishes rules-only. */
 const AI_TIMEOUT_MS = Math.min(30000, Math.max(3000, Number(process.env.AI_TIMEOUT_MS) || 12000));
 
@@ -108,12 +125,41 @@ export async function callGemini(text: string, key: string, model: string): Prom
         signal,
       }),
     );
+  const t0 = Date.now();
   let res = await send(0);
   for (let level = 1; res.status === 400 && level <= 2; level++) res = await send(level); // older APIs reject newer fields
-  if (!res.ok) throw new Error(`Gemini ${res.status}`);
+  if ((res.status === 429 || res.status === 500 || res.status === 503) && Date.now() - t0 < 4000) {
+    // Busy or overloaded: one short retry often succeeds.
+    await new Promise((r) => setTimeout(r, 1200));
+    res = await send(0);
+  }
+  if (!res.ok) throw new AiError("Gemini", res.status);
   const data = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
   const out = data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";
   return toProposals(parseJsonText(out));
+}
+
+/** Claude (Anthropic Messages API): a forced tool call returns the items as structured JSON. */
+export async function callClaude(text: string, key: string, model: string): Promise<Proposal[]> {
+  const res = await withTimeout(AI_TIMEOUT_MS, (signal) =>
+    fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
+      body: JSON.stringify({
+        model,
+        max_tokens: 4096,
+        tools: [{ name: "propose_items", description: "Return the requirements found in the request.", input_schema: JSON_SCHEMA }],
+        tool_choice: { type: "tool", name: "propose_items" },
+        messages: [{ role: "user", content: buildPrompt(text) }],
+      }),
+      signal,
+    }),
+  );
+  if (!res.ok) throw new AiError("Claude", res.status);
+  const data = (await res.json()) as { content?: { type: string; input?: unknown }[] };
+  const call = data.content?.find((c) => c.type === "tool_use");
+  if (!call) throw new AiError("Claude", "format");
+  return toProposals(call.input);
 }
 
 export async function callGroq(text: string, key: string, model: string): Promise<Proposal[]> {
@@ -132,33 +178,40 @@ export async function callGroq(text: string, key: string, model: string): Promis
       signal,
     }),
   );
-  if (!res.ok) throw new Error(`Groq ${res.status}`);
+  if (!res.ok) throw new AiError("Groq", res.status);
   const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
   return toProposals(parseJsonText(data.choices?.[0]?.message?.content ?? ""));
 }
 
-/** Primary → fallback → null (rules only). */
+/**
+ * Gemini → Claude → Groq, using whichever keys are set. Returns null when no key is set.
+ * When every configured model fails, throws an Error whose message says why, in plain words.
+ */
 export function aiFromEnv(env: Record<string, string | undefined> = process.env) {
   const gKey = env.GEMINI_API_KEY;
+  const cKey = env.ANTHROPIC_API_KEY;
   const qKey = env.GROQ_API_KEY;
-  if (!gKey && !qKey) return null;
+  if (!gKey && !cKey && !qKey) return null;
   const primary = env.MODEL_PRIMARY || "gemini-3.8-flash";
+  const claude = env.MODEL_CLAUDE || "claude-haiku-5-5";
   const fallback = env.MODEL_FALLBACK || "openai/gpt-oss-120b";
+  const chain: { name: string; model: string; run: (t: string) => Promise<Proposal[]> }[] = [];
+  if (gKey) chain.push({ name: "Gemini", model: primary, run: (t) => callGemini(t, gKey, primary) });
+  if (cKey) chain.push({ name: "Claude", model: claude, run: (t) => callClaude(t, cKey, claude) });
+  if (qKey) chain.push({ name: "Groq", model: fallback, run: (t) => callGroq(t, qKey, fallback) });
   return async (text: string) => {
-    if (gKey) {
+    const why: string[] = [];
+    for (let k = 0; k < chain.length; k++) {
+      const c = chain[k];
       try {
-        return { proposals: await callGemini(text, gKey, primary), model: primary, fallback: false };
+        return { proposals: await c.run(text), model: c.model, fallback: k > 0 };
       } catch (e) {
-        console.error("primary model failed:", (e as Error).message);
+        const err = e as Error;
+        const reason = err instanceof AiError ? err.reason : err.name === "AbortError" || /abort/i.test(err.message) ? "too slow (over the time limit)" : /shape|JSON/i.test(err.message) ? "returned an unreadable answer" : "could not be reached";
+        why.push(`${c.name} ${reason}`);
+        console.error(`${c.name} failed:`, err.message);
       }
     }
-    if (qKey) {
-      try {
-        return { proposals: await callGroq(text, qKey, fallback), model: fallback, fallback: Boolean(gKey) };
-      } catch (e) {
-        console.error("fallback model failed:", (e as Error).message);
-      }
-    }
-    return null;
+    throw new Error(why.join("; "));
   };
 }

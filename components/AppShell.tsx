@@ -117,7 +117,7 @@ export function AppShell({
           </div>
           {top}
         </header>
-        <main className="flex min-h-0 flex-1 flex-col lg:overflow-y-auto">{children}</main>
+        <main id="main" tabIndex={-1} className="flex min-h-0 flex-1 flex-col outline-none lg:overflow-y-auto">{children}</main>
         {bottom && <div className="sticky bottom-0 z-20 border-t border-line bg-paper px-5 pt-3 pb-6 lg:hidden">{bottom}</div>}
       </div>
     </div>
