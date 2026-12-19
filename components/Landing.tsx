@@ -353,7 +353,7 @@ export default function Landing() {
                 { n: "03", t: "Hindi and Hinglish", d: "“Shayad baad mein” stays Unclear, “agle hafte tak” has no date, Devanagari digits are read. The Hinglish sample gets exactly the same labels as the English one.", cta: "Load the Hinglish sample", go: () => load(SAMPLES.hinglish), c: "#1f7a5c" },
               ].map((x) => (
                 <article key={x.n} className="flex flex-col gap-3 rounded-[10px] border border-white/10 border-t-2 bg-night-2 p-6" style={{ borderTopColor: x.c }}>
-                  <span className="font-serif text-[40px] leading-none font-bold text-white/25">{x.n}</span>
+                  <span className="font-serif text-[40px] leading-none font-bold text-peach">{x.n}</span>
                   <h3 className="m-0 text-[20px] font-bold">{x.t}</h3>
                   <p className="m-0 flex-1 text-[15px] leading-relaxed text-soft">{x.d}</p>
                   <button type="button" onClick={x.go} className="inline-flex h-10 w-fit cursor-pointer items-center gap-2 rounded-[10px] border border-white/20 bg-white/5 px-4 text-sm font-bold text-white hover:bg-white/10">{x.cta}<Icon name="arrow" size={16} /></button>
