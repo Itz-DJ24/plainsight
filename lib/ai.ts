@@ -70,6 +70,9 @@ function toProposals(json: unknown): Proposal[] {
   }));
 }
 
+/** A slow model should not keep the user waiting: after this, the review finishes rules-only. */
+const AI_TIMEOUT_MS = Math.min(30000, Math.max(3000, Number(process.env.AI_TIMEOUT_MS) || 12000));
+
 async function withTimeout<T>(ms: number, fn: (signal: AbortSignal) => Promise<T>): Promise<T> {
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), ms);
@@ -97,7 +100,7 @@ export async function callGemini(text: string, key: string, model: string): Prom
     },
   });
   const send = (level: number) =>
-    withTimeout(25000, (signal) =>
+    withTimeout(AI_TIMEOUT_MS, (signal) =>
       fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": key },
@@ -114,7 +117,7 @@ export async function callGemini(text: string, key: string, model: string): Prom
 }
 
 export async function callGroq(text: string, key: string, model: string): Promise<Proposal[]> {
-  const res = await withTimeout(25000, (signal) =>
+  const res = await withTimeout(AI_TIMEOUT_MS, (signal) =>
     fetch("https://api.groq.com/openai/v1/chat/completions", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
