@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { Review } from "@/lib/types";
 import { DEFAULT_RATES, buildQuote, inr, quoteText, type Rates } from "@/lib/quote";
 import { answerLink, changeRequestText, compareScope, type ScopeRow } from "@/lib/scope";
-import { TEMPLATES } from "@/lib/templates";
+import { TEMPLATES, getTemplate } from "@/lib/templates";
 import { getRates, saveRates } from "@/lib/store";
 import { Icon, btnClass } from "./ui";
 
@@ -31,7 +31,7 @@ export const whatsappHref = (text: string) => `https://wa.me/?text=${encodeURICo
 /** WhatsApp + answer-link buttons for the client message. */
 export function ShareRow({ review, message, questions }: { review: Review; message: string; questions: { decision: number; text: string }[] }) {
   const { on, flash } = useFlash();
-  const tpl = TEMPLATES[review.template ?? "website"];
+  const tpl = getTemplate(review.template ?? "website");
   const link = () =>
     answerLink(window.location.origin, {
       t: review.title,

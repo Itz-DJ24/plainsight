@@ -1,12 +1,12 @@
 // Brief and message templates (G3: the brief is filled by a template, not free text).
 import type { Item, Question, Review } from "./types";
 import { capitalise } from "./text";
-import { TEMPLATES } from "./templates";
+import { TEMPLATES, getTemplate } from "./templates";
 
 export const itemValue = (i: Item) => i.edited?.value ?? i.value;
 
 export function briefMarkdown(r: Review): string {
-  const tpl = TEMPLATES[r.template ?? "website"] ?? TEMPLATES.website;
+  const tpl = getTemplate(r.template ?? "website");
   const settled = r.items.filter((i) => i.excluded);
   const conf = r.items.filter((i) => (i.status === "confirmed" || i.edited) && !i.excluded);
   const unc = r.items.filter((i) => i.status === "unclear" && !i.edited);
@@ -78,7 +78,7 @@ export function toHinglish(q: string): string {
 }
 
 export function clientMessage(r: Review, qs: Question[]): string {
-  const thing = r.items.find((i) => i.decision === 1)?.value.toLowerCase() ?? TEMPLATES[r.template ?? "website"]?.noun ?? "project";
+  const thing = r.items.find((i) => i.decision === 1)?.value.toLowerCase() ?? getTemplate(r.template ?? "website").noun ?? "project";
   if (r.lang === "hindi") {
     return [
       `नमस्ते! ${thing} के बारे में संपर्क करने के लिए धन्यवाद। कोटेशन भेजने से पहले कुछ छोटे सवाल:`,

@@ -2,7 +2,7 @@
 import type { Review } from "./types";
 import { buildQuote, inr, type Rates } from "./quote";
 import { capitalise } from "./text";
-import { TEMPLATES } from "./templates";
+import { TEMPLATES, getTemplate } from "./templates";
 
 export interface ProposalSettings {
   studio: string;
@@ -51,7 +51,7 @@ export function buildProposal(r: Review, rates: Rates, s: ProposalSettings): Pro
     .map((i) => `${i.label}: ${capitalise(i.edited?.value ?? i.value)}`);
   return {
     title: r.title,
-    type: (TEMPLATES[r.template] ?? TEMPLATES.website).name,
+    type: getTemplate(r.template).name,
     scope,
     notIncluded: q.notIncluded,
     assumptions: q.assumptions,

@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Item, Review, TemplateId } from "@/lib/types";
 import { applyTemplate } from "@/lib/engine";
 import { reply, review as runReview } from "@/lib/pipeline";
-import { TEMPLATES, TEMPLATE_LIST } from "@/lib/templates";
+import { TEMPLATES, getTemplate, TEMPLATE_LIST } from "@/lib/templates";
 import { SAMPLES, SAMPLE_REPLY } from "@/lib/samples";
 import { capitalise, wordCount } from "@/lib/text";
 import { saveReview } from "@/lib/store";
@@ -127,7 +127,7 @@ export default function Landing() {
 
   const conf = shown?.items.filter((i) => i.status === "confirmed" && i.decision !== null) ?? [];
   const unc = shown?.items.filter((i) => i.status === "unclear") ?? [];
-  const tplNow = TEMPLATES[shown?.template ?? "website"];
+  const tplNow = getTemplate(shown?.template ?? "website");
 
   return (
     <div className="bg-night text-white">

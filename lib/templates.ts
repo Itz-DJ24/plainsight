@@ -1,6 +1,6 @@
 // Project-type templates. Each template is a list of decisions with its own names and questions.
 // Core decisions 1–10 reuse the shared extractor; 11–20 are template-specific rules (lib/extras.ts).
-import type { Category, DecisionId, Item, TemplateId } from "./types";
+import type { BuiltInTemplateId, Category, DecisionId, Item, TemplateId } from "./types";
 
 export interface TDecision {
   id: DecisionId;
@@ -15,6 +15,7 @@ export interface TDecision {
 
 export interface Template {
   id: TemplateId;
+  base?: BuiltInTemplateId; // custom templates: the built-in they started from
   name: string;
   noun: string; // "website", "app" …
   decisions: TDecision[];
@@ -33,7 +34,7 @@ const core = {
   support: { id: 10, name: "Support after launch", short: "Support", category: "Platform" },
 } satisfies Record<string, TDecision>;
 
-export const TEMPLATES: Record<TemplateId, Template> = {
+export const TEMPLATES: Record<BuiltInTemplateId, Template> = {
   website: {
     id: "website",
     name: "Website",
@@ -99,12 +100,42 @@ export const TEMPLATES: Record<TemplateId, Template> = {
 
 export const TEMPLATE_LIST: Template[] = [TEMPLATES.website, TEMPLATES.app, TEMPLATES.logo, TEMPLATES.ecommerce];
 
+const CUSTOM: Record<string, Template> = {};
+
+/** Custom templates live in the browser; the app registers them on load. */
+export function registerTemplates(list: Template[]) {
+  for (const k of Object.keys(CUSTOM)) delete CUSTOM[k];
+  for (const t of list) if (t.id.startsWith("custom-") && t.decisions.length) CUSTOM[t.id] = t;
+}
+
+export function getTemplate(id: string | undefined | null): Template {
+  if (!id) return TEMPLATES.website;
+  return (TEMPLATES as Record<string, Template>)[id] ?? CUSTOM[id] ?? TEMPLATES[(id.startsWith("custom-") ? "website" : id) as BuiltInTemplateId] ?? TEMPLATES.website;
+}
+
+export function allTemplates(): Template[] {
+  return [...TEMPLATE_LIST, ...Object.values(CUSTOM)];
+}
+
+/** The built-in a template is based on (used when the server needs a template it knows). */
+export function baseOf(id: TemplateId): BuiltInTemplateId {
+  if (!id.startsWith("custom-")) return id as BuiltInTemplateId;
+  return CUSTOM[id]?.base ?? "website";
+}
+
 export function templateDecision(t: TemplateId, id: number): TDecision | undefined {
-  return TEMPLATES[t].decisions.find((d) => d.id === id);
+  return getTemplate(t).decisions.find((d) => d.id === id);
+}
+
+/** Every decision any built-in template knows, for the editor. */
+export function decisionPool(): TDecision[] {
+  const seen = new Map<number, TDecision>();
+  for (const t of TEMPLATE_LIST) for (const d of t.decisions) if (!seen.has(d.id)) seen.set(d.id, d);
+  return [...seen.values()].sort((a, b) => a.id - b.id);
 }
 
 /** Pick a template from the request by code (no AI): deliverable words first, then context. */
-export function detectTemplate(text: string, items: Item[]): TemplateId {
+export function detectTemplate(text: string, items: Item[]): BuiltInTemplateId {
   const deliv = items.filter((i) => i.decision === 1).map((i) => i.value.toLowerCase()).join(" | ");
   const t = text.toLowerCase();
   const shop = /\b(e-?commerce|online (?:store|shop)|shopify|woocommerce|sell (?:\w+ ){0,3}online|online (?:dukaan|dukan)|products? (?:catalog(?:ue)?|listing)|add to cart|shopping cart)\b/;

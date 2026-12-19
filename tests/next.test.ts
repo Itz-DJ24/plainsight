@@ -146,3 +146,22 @@ describe("Hindi (Devanagari) coverage", async () => {
     expect(st(10)).toBe("confirmed");
   });
 });
+
+describe("custom project types", async () => {
+  const { registerTemplates, getTemplate, baseOf, TEMPLATES } = await import("@/lib/templates");
+  const { applyTemplate } = await import("@/lib/engine");
+  it("a custom type re-scores a review with only its decisions and its own questions", async () => {
+    registerTemplates([{ id: "custom-test1", base: "website", name: "Lean website", noun: "website", decisions: TEMPLATES.website.decisions.filter((d) => [1, 2, 6, 7].includes(d.id)).map((d) => (d.id === 7 ? { ...d, ask: "Rough budget?" } : d)) }]);
+    const r = applyTemplate(await review(BAKERY, { mask: true }), "custom-test1");
+    expect(getTemplate("custom-test1").name).toBe("Lean website");
+    expect(baseOf("custom-test1")).toBe("website");
+    expect(Object.keys(r.coverage.byDecision).map(Number).sort()).toEqual([1, 2, 6, 7]);
+    expect(r.questions.every((q) => [6, 7].includes(q.decision))).toBe(true);
+    expect(getTemplate("custom-missing").id).toBe("website");
+  });
+  it("a missing question uses the custom wording", async () => {
+    registerTemplates([{ id: "custom-test2", base: "website", name: "Budget only", noun: "website", decisions: [{ ...TEMPLATES.website.decisions[6], ask: "Rough budget?" }, { id: 8, name: "Hosting", short: "Hosting", category: "Platform", ask: "Who hosts it?" }] }]);
+    const r = applyTemplate(await review("We need a website.", { mask: true }), "custom-test2");
+    expect(r.questions.map((q) => q.text)).toEqual(["Rough budget?", "Who hosts it?"]);
+  });
+});

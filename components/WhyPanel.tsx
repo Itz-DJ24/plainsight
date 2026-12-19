@@ -2,7 +2,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import type { Gap, Item, Question, Review } from "@/lib/types";
 import { IMPACT, UNCERTAINTY } from "@/lib/checklist";
-import { TEMPLATES, templateDecision } from "@/lib/templates";
+import { TEMPLATES, getTemplate, templateDecision } from "@/lib/templates";
 import { segment } from "@/lib/text";
 import { capitalise } from "@/lib/text";
 import { itemValue } from "@/lib/compose";
@@ -71,7 +71,7 @@ export function WhyContent({
       </header>
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-0.5">
-          <Eyebrow>{item ? item.label : d!.short}{d ? ` · decision ${String(TEMPLATES[review.template ?? "website"].decisions.findIndex((x) => x.id === d.id) + 1).padStart(2, "0")}` : " · context"}</Eyebrow>
+          <Eyebrow>{item ? item.label : d!.short}{d ? ` · decision ${String(getTemplate(review.template ?? "website").decisions.findIndex((x) => x.id === d.id) + 1).padStart(2, "0")}` : " · context"}</Eyebrow>
           <span className="text-lg font-bold">
             {item ? capitalise(itemValue(item)) : (selected as { gap: Gap }).gap.label}
             {item?.edited && <span className="ml-2 rounded-full bg-violet-soft px-2 py-0.5 align-middle text-[11px] font-bold text-violet">edited by you</span>}

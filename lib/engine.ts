@@ -8,7 +8,7 @@ import { CALENDAR_DATE, CONTENT_NOUN, DURATION, HEDGE as HEDGE_WORD, MONEY, MONE
 
 const DURATION_HI = /(\d+|एक|दो|तीन|छह)\s+(महीने|महीना|साल|हफ्ते|दिन)/u;
 const NUMBER_HI = /(\d+|दो|तीन|चार|पाँच|पांच)/u;
-import { TEMPLATES, detectTemplate, templateDecision } from "./templates";
+import { TEMPLATES, getTemplate, detectTemplate, templateDecision } from "./templates";
 
 /** Decisive "not now" wording: the item is settled as out of this version. */
 export const EXCLUDE = /\b(can wait|(?:for|in) (?:phase 2|the next phase|a later phase|v2)|not (?:needed|required) (?:now|yet|for now)|not in (?:this|the first) version|skip (?:it|this|that) for now|abhi (?:nahi chahiye|zaroorat nahi))\b/i;
@@ -197,7 +197,7 @@ export function runEngine(input: EngineInput): Review {
  * Runs in the browser too, so switching template needs no network call.
  */
 export function applyTemplate(r: Review, t: TemplateId): Review {
-  const tpl = TEMPLATES[t] ?? TEMPLATES.website;
+  const tpl = getTemplate(t);
   const ids = new Set(tpl.decisions.map((d) => d.id));
   const all = r.allItems ?? r.items;
   const items = all.filter((i) => i.decision === null || ids.has(i.decision));
@@ -232,7 +232,7 @@ export function applyTemplate(r: Review, t: TemplateId): Review {
 
 /** Number of decisions in the review's template. */
 export function decisionCount(r: Review): number {
-  return (TEMPLATES[r.template] ?? TEMPLATES.website).decisions.length;
+  return getTemplate(r.template).decisions.length;
 }
 
 function gapLabel(d: DecisionId, hasMenu: boolean): string {
@@ -349,7 +349,7 @@ export function buildQuestions(
 
 /** Priority = Impact × Uncertainty; ties: Scope › Time › Money › Content › Platform › Style, then checklist order. */
 export function rankQuestions(qs: Question[], t: TemplateId = "website"): Question[] {
-  const order = TEMPLATES[t].decisions.map((d) => d.id);
+  const order = getTemplate(t).decisions.map((d) => d.id);
   return [...qs].sort(
     (a, b) =>
       b.score - a.score ||

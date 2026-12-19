@@ -2,9 +2,10 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { Review } from "@/lib/types";
-import { TEMPLATES } from "@/lib/templates";
+import { TEMPLATES, getTemplate } from "@/lib/templates";
 import { clearAll, clearReviews, deleteReview, getReviews, getSettings, saveSettings, type Settings } from "@/lib/store";
 import { AppShell } from "./AppShell";
+import { TemplateEditor } from "./TemplateEditor";
 import { Icon, btnClass } from "./ui";
 
 function download(name: string, text: string, type = "application/json") {
@@ -89,7 +90,7 @@ export default function HistorySettings() {
                     {(r.version ?? 1) > 1 && <span className="shrink-0 rounded-full bg-peach-soft px-2 py-0.5 text-[11px] font-bold text-peach-ink">v{r.version} · after reply</span>}
                   </span>
                   <span className="text-[13px] text-muted">
-                    {new Date(r.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short" })} · {TEMPLATES[r.template ?? "website"]?.name ?? "Website"} · {r.wordCount} words · {r.questions.length} questions · {r.mode === "rules" ? "rules only" : "AI + rules"}
+                    {new Date(r.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short" })} · {getTemplate(r.template ?? "website").name ?? "Website"} · {r.wordCount} words · {r.questions.length} questions · {r.mode === "rules" ? "rules only" : "AI + rules"}
                   </span>
                 </div>
                 <Counts r={r} />
@@ -147,6 +148,7 @@ export default function HistorySettings() {
             <span><strong>AI disclosure.</strong> An AI model suggests items; code checks each one against your text before it appears. Read the brief before you send it.</span>
           </div>
         </section>
+        <div className="lg:col-span-2"><TemplateEditor /></div>
       </div>
     </AppShell>
   );

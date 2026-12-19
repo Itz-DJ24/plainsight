@@ -4,10 +4,10 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Item, Question, Review, TemplateId } from "@/lib/types";
 import { applyTemplate } from "@/lib/engine";
-import { TEMPLATES, TEMPLATE_LIST } from "@/lib/templates";
+import { TEMPLATES, getTemplate, TEMPLATE_LIST, allTemplates, baseOf } from "@/lib/templates";
 import { capitalise, wordCount } from "@/lib/text";
 import { briefMarkdown, clientMessage, itemValue, questionsMarkdown } from "@/lib/compose";
-import { getReview, getReviews, getSelection, getSettings, saveReview, saveSelection, type Settings } from "@/lib/store";
+import { getReview, getReviews, getSelection, getSettings, loadCustomTemplates, saveReview, saveSelection, type Settings } from "@/lib/store";
 import { AppShell, MobileTabs, StepsBar, stepHref, type Step } from "./AppShell";
 import { Chip, CoverageBar, Eyebrow, Icon, Quote, TONE, btnClass, type Tone } from "./ui";
 import { WhyContent, WhyOverlay, type Selected } from "./WhyPanel";
@@ -78,6 +78,7 @@ export default function Workspace() {
   const [selected, setSelected] = useState<Selected>(null);
 
   useEffect(() => {
+    loadCustomTemplates();
     setSettings(getSettings());
     const r = idParam ? getReview(idParam) : stepParam !== "paste" ? getReviews()[0] ?? null : null;
     setReview(r);
@@ -203,7 +204,7 @@ export default function Workspace() {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            version: { id: review.id, text: review.text, replies: review.replies, template: review.template, version: review.version ?? 1, replyFrom: review.replyFrom },
+            version: { id: review.id, text: review.text, replies: review.replies, template: baseOf(review.template), version: review.version ?? 1, replyFrom: review.replyFrom },
             reply: answer,
             mask: settings.mask,
             mode: settings.mode,
@@ -211,9 +212,11 @@ export default function Workspace() {
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error ?? "Something went wrong.");
-        saveReview(data as Review);
-        setReview(data as Review);
-        router.push(stepHref("review", (data as Review).id));
+        // A custom project type lives in this browser: apply it again to the new version.
+        const next = review.template !== baseOf(review.template) ? applyTemplate(data as Review, review.template) : (data as Review);
+        saveReview(next);
+        setReview(next);
+        router.push(stepHref("review", next.id));
       } catch (e) {
         setError((e as Error).message || "Could not reach the server. Check your connection and try again.");
       } finally {
@@ -465,7 +468,7 @@ function GapCard({ gap, onClick, rules, review }: { gap: Review["gaps"][number];
   return (
     <li>
       <button type="button" onClick={onClick} className="flex w-full cursor-pointer flex-col gap-1 rounded-xl border border-line bg-white px-3.5 py-[11px] text-left text-ink hover:border-violet">
-        <Eyebrow>{TEMPLATES[review.template ?? "website"].decisions.find((d) => d.id === gap.decision)?.short ?? "Decision"}</Eyebrow>
+        <Eyebrow>{getTemplate(review.template ?? "website").decisions.find((d) => d.id === gap.decision)?.short ?? "Decision"}</Eyebrow>
         <span className="text-base font-semibold">{gap.label}</span>
         <span className="text-[13px] text-muted">{gap.note}</span>
         <span className="flex items-center gap-1.5 text-xs font-semibold text-miss">
@@ -542,7 +545,7 @@ function TemplateBar({ review, onTemplate }: { review: Review; onTemplate: (t: T
   return (
     <div role="radiogroup" aria-label="Project type" className="flex flex-wrap items-center gap-1.5">
       <span className="mr-1 text-[13px] font-semibold text-muted">Project type</span>
-      {TEMPLATE_LIST.map((t) => {
+      {allTemplates().map((t) => {
         const on = review.template === t.id;
         return (
           <button key={t.id} type="button" role="radio" aria-checked={on} onClick={() => onTemplate(t.id)} className={`h-9 cursor-pointer rounded-full border px-3 text-[13px] font-semibold ${on ? "border-violet bg-violet text-white" : "border-line-strong bg-white text-ink hover:bg-mist"}`}>
@@ -551,6 +554,7 @@ function TemplateBar({ review, onTemplate }: { review: Review; onTemplate: (t: T
           </button>
         );
       })}
+      <Link href="/history#templates" className="h-9 rounded-full border border-dashed border-line-strong px-3 text-[13px] leading-9 font-semibold text-muted no-underline hover:text-violet">+ Your own</Link>
       {review.lang && review.lang !== "en" && <span className="ml-1 rounded-full bg-peach-soft px-2.5 py-1 text-[12px] font-bold text-peach-ink">{review.lang === "hindi" ? "Hindi" : "Hinglish"} request</span>}
     </div>
   );
@@ -570,7 +574,7 @@ function VersionBanner({ review }: { review: Review }) {
       </section>
     );
   }
-  const tpl = TEMPLATES[review.template ?? "website"];
+  const tpl = getTemplate(review.template ?? "website");
   const closed = parent ? tpl.decisions.filter((d) => parent.coverage.byDecision[d.id] !== "confirmed" && review.coverage.byDecision[d.id] === "confirmed") : [];
   return (
     <section aria-label="What changed" className="flex flex-col gap-2 rounded-[14px] border border-peach-ink/30 bg-peach-soft px-4 py-3 lg:rounded-2xl lg:px-[22px]">
@@ -594,7 +598,7 @@ function ReviewStep({ review, onSelect, onTemplate }: { review: Review; onSelect
   const [filter, setFilter] = useState<Tone>("unclear");
   const conf = review.items.filter((i) => i.status === "confirmed" || i.edited);
   const unc = review.items.filter((i) => i.status === "unclear" && !i.edited);
-  const tpl = TEMPLATES[review.template ?? "website"];
+  const tpl = getTemplate(review.template ?? "website");
   const rules = review.mode === "rules";
   const { answered: a, unclear: u, missing: m } = review.coverage;
   const counts = { confirmed: conf.length, unclear: unc.length, missing: review.gaps.length };
@@ -719,7 +723,7 @@ function Collapsible({ tone, n, preview, children, defaultOpen }: { tone: Tone; 
 function BriefStep({ review, selected, onSelect, onEdit, onSign, settings }: { review: Review; selected: Selected; onSelect: (s: Selected) => void; onEdit: (i: Item, v: string | null) => void; onSign: (signed: boolean) => void; settings: Settings }) {
   const conf = review.items.filter((i) => i.status === "confirmed" || i.edited);
   const unc = review.items.filter((i) => i.status === "unclear" && !i.edited);
-  const tpl = TEMPLATES[review.template ?? "website"];
+  const tpl = getTemplate(review.template ?? "website");
   // On wide screens the panel is always open: default to the first unclear item.
   const [wide, setWide] = useState(false);
   useEffect(() => {

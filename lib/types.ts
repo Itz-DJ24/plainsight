@@ -4,7 +4,9 @@ export type Status = "confirmed" | "unclear" | "missing";
 export type Category = "Scope" | "Time" | "Money" | "Content" | "Platform" | "Style";
 /** 1–10 are the core decisions; 11+ are template-specific decisions. */
 export type DecisionId = number;
-export type TemplateId = "website" | "app" | "logo" | "ecommerce";
+export type BuiltInTemplateId = "website" | "app" | "logo" | "ecommerce";
+/** A built-in template, or a custom one ("custom-…") made in the template editor. */
+export type TemplateId = BuiltInTemplateId | `custom-${string}`;
 export type Lang = "en" | "hinglish" | "hindi";
 export type Source = "rules" | "ai";
 export type Mode = "ai" | "ai-fallback" | "rules";

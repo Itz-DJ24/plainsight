@@ -78,3 +78,19 @@ export function getRates<T extends object>(fallback: T): T {
   return out;
 }
 export const saveRates = (r: object) => write(RATES, r);
+
+// Custom project types made in the template editor.
+import type { Template } from "./templates";
+import { registerTemplates } from "./templates";
+const CUSTOM_T = "plainsight.templates.v1";
+export function getCustomTemplates(): Template[] {
+  const list = read<Template[]>(CUSTOM_T, []);
+  return Array.isArray(list) ? list.filter((t) => t && typeof t.id === "string" && t.id.startsWith("custom-") && Array.isArray(t.decisions)) : [];
+}
+export function loadCustomTemplates() {
+  registerTemplates(getCustomTemplates());
+}
+export function saveCustomTemplates(list: Template[]) {
+  registerTemplates(list);
+  write(CUSTOM_T, list);
+}

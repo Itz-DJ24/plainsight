@@ -1,7 +1,7 @@
 // Quote helper: turns the checked brief into priced line items with the user's own rates.
 // Only Confirmed items are priced; Unclear ones become assumptions and Missing ones stay "to confirm".
 import type { Item, Review } from "./types";
-import { TEMPLATES } from "./templates";
+import { TEMPLATES, getTemplate } from "./templates";
 import { capitalise } from "./text";
 
 export interface Rates {
@@ -68,7 +68,7 @@ const val = (i: Item) => i.edited?.value ?? i.value;
 const q = (i: Item) => i.receipts.map((r) => `“${r.quote}”`).join(" · ");
 
 export function buildQuote(r: Review, rates: Rates): Quote {
-  const tpl = TEMPLATES[r.template ?? "website"] ?? TEMPLATES.website;
+  const tpl = getTemplate(r.template ?? "website");
   const items = r.items;
   const lines: QuoteLine[] = [];
   const add = (label: string, qty: number, rate: number, basis: string) => {
