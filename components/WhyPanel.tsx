@@ -1,4 +1,6 @@
 "use client";
+import { suggestFor, type Correction } from "@/lib/learn";
+import { getCorrections } from "@/lib/store";
 import { useEffect, useState, type ReactNode } from "react";
 import type { Gap, Item, Question, Review } from "@/lib/types";
 import { IMPACT, UNCERTAINTY } from "@/lib/checklist";
@@ -147,6 +149,7 @@ export function WhyContent({
         </section>
       )}
 
+      {item && onEdit && <Learned item={item} onEdit={onEdit} />}
       {item && onEdit && (
         <form
           className="flex flex-col gap-1.5"
@@ -201,6 +204,19 @@ export function WhyOverlay(props: { review: Review; selected: Selected; onClose:
         <span aria-hidden="true" className="mx-auto mb-3 block h-[5px] w-10 rounded-full bg-line-strong lg:hidden" />
         <WhyContent {...props} />
       </section>
+    </div>
+  );
+}
+
+// Learning from edits: offer a correction you made before for the same value. Never applied by itself.
+function Learned({ item, onEdit }: { item: Item; onEdit: (item: Item, value: string | null) => void }) {
+  const [hit, setHit] = useState<Correction | undefined>(undefined);
+  useEffect(() => setHit(suggestFor(item, getCorrections())), [item]);
+  if (!hit) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-2 rounded-[10px] border border-violet/30 bg-violet-tint px-3 py-2.5 text-[13px]">
+      <span>Last time you changed <strong>“{hit.from || "this"}”</strong> to <strong>“{hit.to}”</strong>.</span>
+      <button type="button" onClick={() => onEdit(item, hit.to)} className="cursor-pointer rounded-full border border-violet bg-white px-2.5 py-0.5 text-xs font-bold text-violet">Use “{hit.to}”</button>
     </div>
   );
 }

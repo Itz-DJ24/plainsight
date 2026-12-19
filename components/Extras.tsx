@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { Review } from "@/lib/types";
 import { DEFAULT_RATES, buildQuote, inr, quoteText, type Rates } from "@/lib/quote";
 import { answerLink, changeRequestText, compareScope, type ScopeRow } from "@/lib/scope";
+import { packFrom, signCode, signLink, verifyReply } from "@/lib/signoff";
 import { TEMPLATES, getTemplate } from "@/lib/templates";
 import { getRates, saveRates } from "@/lib/store";
 import { Icon, btnClass } from "./ui";
@@ -163,8 +164,8 @@ export function ScopePanel({ review, onSign, settings }: { review: Review; onSig
       </div>
       {!review.signedAt ? (
         <>
-          <span className="text-[13px] leading-snug text-muted">Once the client agrees this brief, mark it. New messages can then be checked against it, so extra requests don&apos;t slip in unpaid.</span>
-          <button type="button" onClick={() => onSign(true)} className={btnClass("primary", "h-10 w-fit")}><Icon name="check" size={17} strokeWidth={2} />Mark brief as agreed</button>
+          <span className="text-[13px] leading-snug text-muted">Send the client a sign-off link. They read the brief and tap &ldquo;I agree&rdquo;, which sends you a message with a 6-character code. Paste it here to record which version they agreed to. New messages can then be checked against it, so extra requests don&apos;t slip in unpaid.</span>
+          <SignOff review={review} onSign={onSign} />
         </>
       ) : (
         <>
@@ -202,5 +203,32 @@ export function ScopePanel({ review, onSign, settings }: { review: Review; onSig
         </>
       )}
     </section>
+  );
+}
+
+function SignOff({ review, onSign }: { review: Review; onSign: (signed: boolean) => void }) {
+  const [reply, setReply] = useState("");
+  const [res, setRes] = useState<"match" | "other" | "none" | null>(null);
+  const { on, flash } = useFlash();
+  const pack = packFrom(review);
+  const link = typeof window === "undefined" ? "" : signLink(window.location.origin, pack);
+  const msg = `Please check the brief for "${review.title}" and tap "I agree" if it's right: ${link}`;
+  return (
+    <div className="flex flex-col gap-2.5">
+      <div className="flex flex-wrap gap-2">
+        <button type="button" onClick={async () => { await copyText(link); flash("sl"); }} className={btnClass("dark", "h-10")}><Icon name={on === "sl" ? "check" : "copy"} size={17} strokeWidth={2} />{on === "sl" ? "Copied" : "Copy sign-off link"}</button>
+        <a href={whatsappHref(msg)} target="_blank" rel="noopener noreferrer" className={btnClass("ghost", "h-10")}><Icon name="msg" size={17} strokeWidth={2} />WhatsApp</a>
+        <span className="self-center text-xs text-muted">Code for this version: <strong className="font-mono text-ink">{signCode(pack)}</strong></span>
+      </div>
+      <label className="flex flex-col gap-1 text-xs font-semibold text-muted">Client&rsquo;s confirmation
+        <div className="flex gap-2">
+          <input value={reply} onChange={(e) => { setReply(e.target.value); setRes(null); }} placeholder='Paste their "I agree…" message' className="h-10 min-w-0 flex-1 rounded-[10px] border border-line-strong bg-white px-3 text-sm font-normal text-ink outline-none focus:border-violet" />
+          <button type="button" disabled={!reply.trim()} onClick={() => { const v = verifyReply(review, reply); setRes(v); if (v === "match") onSign(true); }} className={btnClass("primary", "h-10")}>Check</button>
+        </div>
+      </label>
+      {res === "other" && <p role="alert" className="m-0 rounded-[10px] bg-warn-bg px-3.5 py-2 text-sm text-warn">That code is for a different version of this brief. Something changed after you sent the link; send the new one.</p>}
+      {res === "none" && <p role="alert" className="m-0 rounded-[10px] bg-miss-bg px-3.5 py-2 text-sm text-miss">No agreement code found in that message.</p>}
+      <button type="button" onClick={() => onSign(true)} className="w-fit cursor-pointer border-0 bg-transparent p-0 text-xs font-semibold text-violet underline">They agreed another way (call, email) — mark as agreed</button>
+    </div>
   );
 }

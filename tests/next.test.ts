@@ -165,3 +165,33 @@ describe("custom project types", async () => {
     expect(r.questions.map((q) => q.text)).toEqual(["Rough budget?", "Who hosts it?"]);
   });
 });
+
+describe("learning from edits", async () => {
+  const { addTo, suggestFor } = await import("@/lib/learn");
+  const item = (decision: number, value: string, quote = "") => ({ id: "x", decision, label: "", value, receipts: [{ quote }], status: "unclear" }) as never;
+  it("remembers a correction and offers it for the same decision and value only", () => {
+    let l = addTo([], { decision: 6, from: "ASAP", to: "15 Jan", at: "t" });
+    l = addTo(l, { decision: 6, from: "asap", to: "20 Jan", at: "t2" });
+    expect(l).toHaveLength(1);
+    expect(suggestFor(item(6, "Asap!"), l)?.to).toBe("20 Jan");
+    expect(suggestFor(item(7, "ASAP"), l)).toBeUndefined();
+    expect(addTo(l, { decision: 6, from: "x", to: "X", at: "t" })).toHaveLength(1);
+  });
+});
+
+describe("sign-off link", async () => {
+  const { packFrom, signCode, agreeText, verifyReply, readSignPack, signLink } = await import("@/lib/signoff");
+  it("the client's confirmation carries a code that matches only this version", async () => {
+    const r = await review(BAKERY, { mask: true });
+    const pack = packFrom(r);
+    const back = readSignPack(signLink("https://x", pack).split("/agree")[1]);
+    expect(back).toEqual(pack);
+    const msg = agreeText(pack, "Asha");
+    expect(signCode(pack)).toMatch(/^[0-9A-Z]{6}$/);
+    expect(verifyReply(r, msg)).toBe("match");
+    const changed = { ...r, items: r.items.map((i, n) => (n === 0 ? { ...i, edited: { value: "something else", at: "t" } } : i)) };
+    expect(verifyReply(changed, msg)).toBe("other");
+    expect(verifyReply(r, "ok fine")).toBe("none");
+    expect(readSignPack("#%7Bbroken")).toBeNull();
+  });
+});

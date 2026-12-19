@@ -94,3 +94,22 @@ export function saveCustomTemplates(list: Template[]) {
   registerTemplates(list);
   write(CUSTOM_T, list);
 }
+
+// Corrections you made (learning from edits).
+import { addTo, type Correction } from "./learn";
+const LEARN = "plainsight.corrections.v1";
+export function getCorrections(): Correction[] {
+  const l = read<Correction[]>(LEARN, []);
+  return Array.isArray(l) ? l : [];
+}
+export function addCorrection(c: Correction) {
+  write(LEARN, addTo(getCorrections(), c));
+}
+export function removeCorrection(i: number) {
+  const l = getCorrections();
+  l.splice(i, 1);
+  write(LEARN, l);
+}
+export function clearCorrections() {
+  write(LEARN, []);
+}

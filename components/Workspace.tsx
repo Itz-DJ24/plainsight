@@ -7,7 +7,7 @@ import { applyTemplate } from "@/lib/engine";
 import { TEMPLATES, getTemplate, TEMPLATE_LIST, allTemplates, baseOf } from "@/lib/templates";
 import { capitalise, wordCount } from "@/lib/text";
 import { briefMarkdown, clientMessage, itemValue, questionsMarkdown } from "@/lib/compose";
-import { getReview, getReviews, getSelection, getSettings, loadCustomTemplates, saveReview, saveSelection, type Settings } from "@/lib/store";
+import { getReview, getReviews, getSelection, getSettings, loadCustomTemplates, addCorrection, saveReview, saveSelection, type Settings } from "@/lib/store";
 import { AppShell, MobileTabs, StepsBar, stepHref, type Step } from "./AppShell";
 import { Chip, CoverageBar, Eyebrow, Icon, Quote, TONE, btnClass, type Tone } from "./ui";
 import { WhyContent, WhyOverlay, type Selected } from "./WhyPanel";
@@ -168,6 +168,7 @@ export default function Workspace() {
   const onEdit = useCallback(
     (item: Item, value: string | null) => {
       if (!review) return;
+      if (value && value !== item.value && item.decision != null) addCorrection({ decision: item.decision, from: item.value ?? "", to: value, quote: item.receipts[0]?.quote, at: new Date().toISOString() });
       const allItems = (review.allItems ?? review.items).map((i) =>
         i.id === item.id ? { ...i, edited: value ? { value, at: new Date().toISOString() } : undefined } : i,
       );

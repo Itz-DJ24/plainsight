@@ -6,6 +6,7 @@ import { TEMPLATES, getTemplate } from "@/lib/templates";
 import { clearAll, clearReviews, deleteReview, getReviews, getSettings, saveSettings, type Settings } from "@/lib/store";
 import { AppShell } from "./AppShell";
 import { TemplateEditor } from "./TemplateEditor";
+import { LearnedPanel } from "./LearnedPanel";
 import { Icon, btnClass } from "./ui";
 
 function download(name: string, text: string, type = "application/json") {
@@ -149,6 +150,7 @@ export default function HistorySettings() {
           </div>
         </section>
         <div className="lg:col-span-2"><TemplateEditor /></div>
+        <div className="lg:col-span-2"><LearnedPanel /></div>
       </div>
     </AppShell>
   );
