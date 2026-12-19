@@ -1,19 +1,24 @@
 // The rule engine: Receipt Check → Label → Coverage → Questions. Code decides; the AI only proposes.
 import type {
-  Coverage, DecisionId, DroppedProposal, Gap, Item, Mode, Proposal, Question, Receipt, Review, Status,
+  Coverage, DecisionId, DroppedProposal, Gap, Item, Lang, Mode, Proposal, Question, Receipt, Review, Status, TemplateId,
 } from "./types";
-import { CATEGORY_ORDER, CHECKLIST, IMPACT, UNCERTAINTY, decision as getDecision } from "./checklist";
+import { CATEGORY_ORDER, IMPACT, UNCERTAINTY } from "./checklist";
 import { capitalise, isCopiedFrom, normalise, receiptCheck, segment, wordCount } from "./text";
-import { CALENDAR_DATE, CONTENT_NOUN, DURATION, MONEY, NUMBER, REFERENCE, vagueWord } from "./rules";
+import { CALENDAR_DATE, CONTENT_NOUN, DURATION, HEDGE as HEDGE_WORD, MONEY, NUMBER, REFERENCE, vagueWord } from "./rules";
+import { TEMPLATES, detectTemplate, templateDecision } from "./templates";
 
-const HEDGE_WORD = /\b(maybe|might|possibly|perhaps|later|in (?:the )?future|eventually|if possible|nice to have|optional|not sure|someday)\b/i;
+/** Decisive "not now" wording: the item is settled as out of this version. */
+export const EXCLUDE = /\b(can wait|(?:for|in) (?:phase 2|the next phase|a later phase|v2)|not (?:needed|required) (?:now|yet|for now)|not in (?:this|the first) version|skip (?:it|this|that) for now|abhi (?:nahi chahiye|zaroorat nahi))\b/i;
 
 let counter = 0;
 const uid = (p: string) => `${p}${(++counter).toString(36)}`;
 
 /** Decide a label for one checked proposal. Returns status + plain-language reasons. */
-export function label(p: Proposal, r: Receipt): { status: "confirmed" | "unclear"; reasons: string[] } {
+export function label(p: Proposal, r: Receipt): { status: "confirmed" | "unclear"; reasons: string[]; excluded?: boolean } {
   const reasons: string[] = [];
+  if (EXCLUDE.test(r.quote) && r.match === "exact") {
+    return { status: "confirmed", reasons: ["Confirmed — not in this version. The client said it can wait."], excluded: true };
+  }
   let unclear = false;
   const flag = (why: string) => {
     unclear = true;
@@ -21,7 +26,8 @@ export function label(p: Proposal, r: Receipt): { status: "confirmed" | "unclear
   };
   if (r.match === "approximate") flag("Near match only (within 10% of the wording), so it is marked approximate.");
   const hedge = HEDGE_WORD.exec(r.quote);
-  if (p.hedged || hedge) flag(`Hedged wording${hedge ? ` (“${hedge[1]}”)` : ""}: it is neither in nor out.`);
+  if (p.hedged || hedge) flag(`Hedged wording${hedge ? ` (“${hedge[1] ?? hedge[0]}”)` : ""}: it is neither in nor out.`);
+  if (p.why) flag(p.why);
   const v = vagueWord(p.value) ?? (p.decision && [5, 6, 7].includes(p.decision) ? vagueWord(r.quote) : null);
   if (v) flag(`Vague word “${v}”: a vague phrase is never Confirmed (G2).`);
   switch (p.decision) {
@@ -60,6 +66,12 @@ export interface EngineInput {
   masked: boolean;
   maskedCount: number;
   notes?: string[];
+  template?: TemplateId; // force a template; otherwise detected
+  lang?: Lang;
+  replyFrom?: number;
+  version?: number;
+  parentId?: string;
+  replies?: string[];
 }
 
 export function runEngine(input: EngineInput): Review {
@@ -70,6 +82,7 @@ export function runEngine(input: EngineInput): Review {
 
   for (const p of proposals) {
     const r = receiptCheck(text, p.quote, sents);
+    if (r && input.replyFrom !== undefined) r.from = r.start >= input.replyFrom ? "reply" : "request";
     if (!r) {
       dropped.push({ label: p.label, value: p.value, quote: p.quote, reason: "Quote not found in the request." });
       continue;
@@ -80,11 +93,18 @@ export function runEngine(input: EngineInput): Review {
       value = r.quote;
       reasonsExtra.push("The proposed value was not in the quote, so the quote itself is used (G1).");
     }
-    const { status, reasons } = label({ ...p, value }, r);
+    const { status, reasons, excluded } = label({ ...p, value }, r);
     const k = key(value);
     const dup = items.find((i) => i.decision === p.decision && (key(i.value) === k || key(i.value).includes(k) || k.includes(key(i.value))) && (p.decision !== null || i.label === p.label));
     if (dup) {
       if (!dup.receipts.some((x) => x.start === r.start)) dup.receipts.push(r);
+      // A later, clearer answer (e.g. the client's reply) settles an Unclear item.
+      if (status === "confirmed" && dup.status === "unclear") {
+        dup.status = "confirmed";
+        dup.reasons = [...reasons, ...reasonsExtra];
+        dup.excluded = excluded;
+        if (excluded) dup.value = value;
+      }
       continue;
     }
     items.push({
@@ -96,6 +116,7 @@ export function runEngine(input: EngineInput): Review {
       receipts: [r],
       reasons: [...reasons, ...reasonsExtra],
       source: p.source,
+      ...(excluded ? { excluded: true } : {}),
     });
   }
 
@@ -112,46 +133,21 @@ export function runEngine(input: EngineInput): Review {
   for (const d of [6, 7] as DecisionId[]) {
     const its = items.filter((i) => i.decision === d);
     if (its.length > 1) {
-      const keep = its.find((i) => i.status === "confirmed") ?? its[0];
+      const conf = its.filter((i) => i.status === "confirmed");
+      const keep = conf.length ? conf.reduce((a, b) => ((b.receipts[0]?.start ?? 0) > (a.receipts[0]?.start ?? 0) ? b : a)) : its[its.length - 1];
       for (const i of its) if (i !== keep) items.splice(items.indexOf(i), 1);
     }
   }
   items.sort((a, b) => (a.receipts[0]?.start ?? 0) - (b.receipts[0]?.start ?? 0));
-
-  // Coverage over the 10 decisions.
-  const byDecision: Record<number, Status> = {};
-  for (const d of CHECKLIST) {
-    let its = items.filter((i) => i.decision === d.id);
-    if (d.id === 4) its = its.filter((i) => CONTENT_NOUN.test(i.value));
-    byDecision[d.id] = its.some((i) => i.status === "confirmed") ? "confirmed" : its.length ? "unclear" : "missing";
-  }
-  const coverage: Coverage = {
-    answered: Object.values(byDecision).filter((s) => s === "confirmed").length,
-    unclear: Object.values(byDecision).filter((s) => s === "unclear").length,
-    missing: Object.values(byDecision).filter((s) => s === "missing").length,
-    byDecision,
-  };
-
-  const hasMenu = items.some((i) => i.decision === 2 && /menu/i.test(i.value));
-  const hasLogo = items.some((i) => i.decision === 4 && /logo/i.test(i.value));
-  const gaps: Gap[] = CHECKLIST.filter((d) => byDecision[d.id] === "missing").map((d) => ({
-    id: uid("g"),
-    decision: d.id,
-    label: gapLabel(d.id, hasMenu),
-    note: gapNote(d.id, hasLogo),
-    checkedBy: mode,
-  }));
-
-  const isApp = items.some((i) => i.decision === 1 && /\bapp\b/i.test(i.value)) && !items.some((i) => i.decision === 1 && /site|page/i.test(i.value));
-  const questions = buildQuestions(items, gaps, { hasMenu, isApp });
 
   const client = items.find((i) => i.decision === null && i.label === "Client");
   const deliverable = items.find((i) => i.decision === 1);
   const title = client
     ? `${capitalise(deliverable?.value.toLowerCase() ?? "project")} for ${client.value}`
     : text.trim().split(/\s+/).slice(0, 6).join(" ").replace(/[.,;:!?]+$/, "") + (wordCount(text) > 6 ? "…" : "");
+  const auto = detectTemplate(input.replyFrom !== undefined ? text.slice(0, input.replyFrom) : text, items);
 
-  return {
+  const base: Review = {
     id: uid("r") + Date.now().toString(36),
     createdAt: new Date().toISOString(),
     title: title.length > 60 ? title.slice(0, 57) + "…" : title,
@@ -163,13 +159,65 @@ export function runEngine(input: EngineInput): Review {
     mode,
     model: input.model,
     items,
-    gaps,
-    questions,
-    coverage,
+    allItems: items,
+    gaps: [],
+    questions: [],
+    coverage: { answered: 0, unclear: 0, missing: 0, byDecision: {} },
     dropped,
     proposedByAi: proposals.filter((p) => p.source === "ai").length,
     notes: input.notes ?? [],
+    template: input.template ?? auto,
+    templateAuto: auto,
+    lang: input.lang ?? "en",
+    version: input.version ?? 1,
+    ...(input.parentId ? { parentId: input.parentId } : {}),
+    ...(input.replyFrom !== undefined ? { replyFrom: input.replyFrom } : {}),
+    ...(input.replies ? { replies: input.replies } : {}),
   };
+  return applyTemplate(base, base.template);
+}
+
+/**
+ * Pure: coverage, gaps and questions for one template, from items already checked.
+ * Runs in the browser too, so switching template needs no network call.
+ */
+export function applyTemplate(r: Review, t: TemplateId): Review {
+  const tpl = TEMPLATES[t] ?? TEMPLATES.website;
+  const ids = new Set(tpl.decisions.map((d) => d.id));
+  const all = r.allItems ?? r.items;
+  const items = all.filter((i) => i.decision === null || ids.has(i.decision));
+
+  const byDecision: Record<number, Status> = {};
+  for (const d of tpl.decisions) {
+    let its = items.filter((i) => i.decision === d.id);
+    if (d.id === 4) its = its.filter((i) => CONTENT_NOUN.test(i.edited?.value ?? i.value) || i.edited);
+    byDecision[d.id] = its.some((i) => i.status === "confirmed" || i.edited) ? "confirmed" : its.length ? "unclear" : "missing";
+  }
+  const coverage: Coverage = {
+    answered: Object.values(byDecision).filter((s) => s === "confirmed").length,
+    unclear: Object.values(byDecision).filter((s) => s === "unclear").length,
+    missing: Object.values(byDecision).filter((s) => s === "missing").length,
+    byDecision,
+  };
+
+  const hasMenu = items.some((i) => i.decision === 2 && /menu/i.test(i.value));
+  const hasLogo = items.some((i) => i.decision === 4 && /logo/i.test(i.value));
+  const gaps: Gap[] = tpl.decisions.filter((d) => byDecision[d.id] === "missing").map((d) => ({
+    id: `g${t}${d.id}`,
+    decision: d.id,
+    label: d.gap ?? (d.id <= 10 ? gapLabel(d.id, hasMenu) : d.name),
+    note: d.note ?? (d.id <= 10 ? gapNote(d.id, hasLogo) : ""),
+    checkedBy: r.mode,
+  }));
+
+  const isApp = t === "app" || (items.some((i) => i.decision === 1 && /\bapp\b/i.test(i.value)) && !items.some((i) => i.decision === 1 && /site|page/i.test(i.value)));
+  const questions = buildQuestions(items, gaps, { hasMenu, isApp, template: t, byDecision });
+  return { ...r, template: t, allItems: all, items, coverage, gaps, questions };
+}
+
+/** Number of decisions in the review's template. */
+export function decisionCount(r: Review): number {
+  return (TEMPLATES[r.template] ?? TEMPLATES.website).decisions.length;
 }
 
 function gapLabel(d: DecisionId, hasMenu: boolean): string {
@@ -184,6 +232,7 @@ function gapLabel(d: DecisionId, hasMenu: boolean): string {
     case 8: return "Hosting & domain";
     case 9: return "Definition of done & revisions";
     case 10: return "Support after launch";
+    default: return "Decision";
   }
 }
 
@@ -199,6 +248,7 @@ function gapNote(d: DecisionId, hasLogo: boolean): string {
     case 8: return "Who buys and runs them?";
     case 9: return "Decides when the job ends.";
     case 10: return "Fixes and updates after go-live.";
+    default: return "";
   }
 }
 
@@ -214,6 +264,7 @@ function missingQuestion(d: DecisionId, ctx: { hasMenu: boolean; isApp?: boolean
     case 8: return "Do you already have hosting and a domain name?";
     case 9: return "What counts as “done” for you, and how many rounds of changes are included?";
     case 10: return "Will you need support after launch, and for how long?";
+    default: return "Could you tell us more about this?";
   }
 }
 
@@ -234,15 +285,24 @@ function unclearQuestion(i: Item): string {
   }
 }
 
-export function buildQuestions(items: Item[], gaps: Gap[], ctx: { hasMenu: boolean; isApp?: boolean }): Question[] {
+export function buildQuestions(
+  items: Item[],
+  gaps: Gap[],
+  ctx: { hasMenu: boolean; isApp?: boolean; template?: TemplateId; byDecision?: Record<number, Status> },
+): Question[] {
+  const t = ctx.template ?? "website";
   const qs: Question[] = [];
   for (const i of items) {
-    if (i.status !== "unclear" || i.decision === null) continue;
-    const d = getDecision(i.decision);
+    if (i.status !== "unclear" || i.decision === null || i.edited) continue;
+    // Single-answer decisions that are already settled need no follow-up question.
+    if (ctx.byDecision?.[i.decision] === "confirmed" && i.decision !== 3) continue;
+    const d = templateDecision(t, i.decision);
+    if (!d) continue;
+    if (qs.some((q) => q.decision === i.decision && q.status === "unclear" && i.decision >= 11)) continue;
     const impact = IMPACT[d.category];
     qs.push({
-      id: uid("q"),
-      text: unclearQuestion(i),
+      id: `q${i.id}`,
+      text: d.askUnclear && (i.decision >= 11 || t !== "website") && ![3, 4].includes(i.decision) ? d.askUnclear : unclearQuestion(i),
       decision: i.decision,
       status: "unclear",
       impact,
@@ -254,11 +314,12 @@ export function buildQuestions(items: Item[], gaps: Gap[], ctx: { hasMenu: boole
     });
   }
   for (const g of gaps) {
-    const d = getDecision(g.decision);
+    const d = templateDecision(t, g.decision);
+    if (!d) continue;
     const impact = IMPACT[d.category];
     qs.push({
-      id: uid("q"),
-      text: missingQuestion(g.decision, ctx),
+      id: `q${g.id}`,
+      text: d.ask ?? missingQuestion(g.decision, ctx),
       decision: g.decision,
       status: "missing",
       impact,
@@ -268,15 +329,16 @@ export function buildQuestions(items: Item[], gaps: Gap[], ctx: { hasMenu: boole
       basis: g.label,
     });
   }
-  return rankQuestions(qs);
+  return rankQuestions(qs, t);
 }
 
 /** Priority = Impact × Uncertainty; ties: Scope › Time › Money › Content › Platform › Style, then checklist order. */
-export function rankQuestions(qs: Question[]): Question[] {
+export function rankQuestions(qs: Question[], t: TemplateId = "website"): Question[] {
+  const order = TEMPLATES[t].decisions.map((d) => d.id);
   return [...qs].sort(
     (a, b) =>
       b.score - a.score ||
       CATEGORY_ORDER.indexOf(a.category) - CATEGORY_ORDER.indexOf(b.category) ||
-      a.decision - b.decision,
+      order.indexOf(a.decision) - order.indexOf(b.decision),
   );
 }

@@ -29,7 +29,16 @@ function write(k: string, v: unknown) {
   }
 }
 
-export const getReviews = () => read<Review[]>(REVIEWS, []);
+/** Reviews saved by older versions lack template/version fields: fill them in. */
+function migrate(r: Review): Review {
+  if (r.template && r.allItems) return r;
+  return { ...r, template: r.template ?? "website", templateAuto: r.templateAuto ?? "website", allItems: r.allItems ?? r.items, lang: r.lang ?? "en", version: r.version ?? 1 };
+}
+
+export const getReviews = () => {
+  const all = read<Review[]>(REVIEWS, []);
+  return Array.isArray(all) ? all.filter((r) => r && typeof r === "object" && Array.isArray(r.items)).map(migrate) : [];
+};
 export const getReview = (id: string) => getReviews().find((r) => r.id === id) ?? null;
 export function saveReview(r: Review) {
   const all = getReviews().filter((x) => x.id !== r.id);

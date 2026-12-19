@@ -17,7 +17,10 @@ describe("different kinds of requests (rules only)", () => {
     expect(st("Deadline")).toBe("confirmed");
     expect(st("Budget")).toBe("confirmed");
     expect(st("Hosting & domain")).toBe("confirmed");
-    expect(r.questions[0].text).toBe("Which screens does the app need?");
+    expect(r.template).toBe("app");
+    expect(r.coverage.byDecision[12]).toBe("confirmed"); // login → accounts
+    expect(r.questions[0].text).toBe("Should the app be on Android, iOS, or both?");
+    expect(r.questions.map((q) => q.text)).toContain("Which screens does the app need?");
   });
   it("ASAP is the deadline, not the support period", async () => {
     const { r, st } = await get("need an ecommerce site for my clothing brand asap. payment gateway + cart. we will provide product photos and descriptions. 3 rounds of revisions pls. also need 6 months maintenance");

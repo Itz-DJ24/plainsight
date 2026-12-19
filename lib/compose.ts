@@ -1,30 +1,68 @@
 // Brief and message templates (G3: the brief is filled by a template, not free text).
 import type { Item, Question, Review } from "./types";
 import { capitalise } from "./text";
+import { TEMPLATES } from "./templates";
 
 export const itemValue = (i: Item) => i.edited?.value ?? i.value;
 
 export function briefMarkdown(r: Review): string {
-  const conf = r.items.filter((i) => i.status === "confirmed");
-  const unc = r.items.filter((i) => i.status === "unclear");
+  const tpl = TEMPLATES[r.template ?? "website"] ?? TEMPLATES.website;
+  const settled = r.items.filter((i) => i.excluded);
+  const conf = r.items.filter((i) => (i.status === "confirmed" || i.edited) && !i.excluded);
+  const unc = r.items.filter((i) => i.status === "unclear" && !i.edited);
   const line = (i: Item) =>
-    `| ${i.label} | ${capitalise(itemValue(i))}${i.edited ? " _(edited by you)_" : ""} | ${i.receipts.map((x) => `“${x.quote}”`).join(" · ")} |`;
+    `| ${i.label} | ${capitalise(itemValue(i))}${i.edited ? " _(confirmed by you)_" : ""} | ${i.receipts.map((x) => `“${x.quote}”${x.from === "reply" ? " (reply)" : ""}`).join(" · ")} |`;
+  const n = tpl.decisions.length;
   const out: string[] = [];
   out.push(`# Project brief — ${r.title}`, "");
-  out.push(
-    `Coverage across 10 decisions: **${r.coverage.answered} answered · ${r.coverage.unclear} unclear · ${r.coverage.missing} missing**.`,
-    "",
-  );
+  out.push(`Project type: **${tpl.name}**${r.version > 1 ? ` · version ${r.version} (after ${r.version - 1} client repl${r.version > 2 ? "ies" : "y"})` : ""}`, "");
+  out.push(`Coverage across ${n} decisions: **${r.coverage.answered} answered · ${r.coverage.unclear} unclear · ${r.coverage.missing} missing**.`, "");
   out.push(`## Confirmed (${conf.length})`, "", "| Item | Value | Client's words |", "|---|---|---|", ...conf.map(line), "");
+  if (settled.length) out.push(`## Not in this version (${settled.length})`, "", ...settled.map((i) => `- **${capitalise(i.value)}** — ${i.receipts.map((x) => `“${x.quote}”`).join(" · ")}`), "");
   out.push(`## Unclear (${unc.length})`, "", "| Item | Value | Client's words |", "|---|---|---|", ...unc.map(line), "");
-  out.push(`## Missing (${r.gaps.length})`, "", ...r.gaps.map((g) => `- **${g.label}** — ${g.note}`), "");
-  out.push(`## Questions for the client`, "", ...r.questions.map((q, n) => `${n + 1}. ${q.text} _(priority ${q.score})_`), "");
+  out.push(`## To be confirmed (${r.gaps.length})`, "", ...r.gaps.map((g) => `- **${g.label}** — ${g.note || "To be confirmed with the client."}`), "");
+  out.push(`## Questions for the client`, "", ...r.questions.map((q, k) => `${k + 1}. ${q.text} _(priority ${q.score})_`), "");
   out.push("---", `_Made with Plainsight. Every Confirmed and Unclear item quotes the client's own words._`);
   return out.join("\n");
 }
 
+/** Hinglish versions of the standard questions, keyed by the English text. */
+const HINGLISH_Q: [RegExp, string][] = [
+  [/^What counts as “done” for you, and how many rounds of changes are included\?$/, "Aapke liye kaam “done” kab maana jayega, aur kitne rounds ke changes included hain?"],
+  [/^Who will provide the menu text, prices and photos\?$/, "Menu ka text, prices aur photos kaun dega?"],
+  [/^Who will provide the text and photos for each page\?$/, "Har page ka text aur photos kaun dega?"],
+  [/^Do you want (.+) in this first version, or later\?$/, "Kya $1 pehle version mein chahiye, ya baad mein?"],
+  [/^What exact date do you need it live by\?$/, "Aapko yeh kis exact date tak live chahiye?"],
+  [/^When do you need this live\? An exact date helps\.$/, "Yeh kab tak live chahiye? Ek exact date bata dein."],
+  [/^Could you share a budget range\?$/, "Kya aap ek budget range bata sakte hain?"],
+  [/^What budget range do you have in mind\?$/, "Aapka budget range kya hai?"],
+  [/^Do you already have hosting and a domain name\?$/, "Kya aapke paas pehle se hosting aur domain hai?"],
+  [/^Who will buy and manage the hosting and domain\?$/, "Hosting aur domain kaun lega aur manage karega?"],
+  [/^Will you need support after launch, and for how long\?$/, "Launch ke baad support chahiye? Kitne time ke liye?"],
+  [/^How long should support last after launch, and what does it cover\?$/, "Launch ke baad support kitne time tak, aur usme kya cover hoga?"],
+  [/^Could you share 2–3 websites whose look you like\?$/, "Kya aap 2–3 websites bata sakte hain jinka look aapko pasand hai?"],
+  [/^Do you have a style in mind\? 2–3 websites whose look you like would help\.$/, "Koi style dimaag mein hai? 2–3 websites jinka look pasand ho, bata dein."],
+  [/^How many pages do you need, and which ones\?$/, "Kitne pages chahiye, aur kaun-kaun se?"],
+  [/^Which features must the first version have\?$/, "Pehle version mein kaun se features zaroori hain?"],
+  [/^What exactly should be built — a website, an app, or something else\?$/, "Exactly kya banana hai — website, app, ya kuch aur?"],
+];
+
+export function toHinglish(q: string): string {
+  for (const [re, h] of HINGLISH_Q) if (re.test(q)) return q.replace(re, h);
+  return q;
+}
+
 export function clientMessage(r: Review, qs: Question[]): string {
-  const thing = r.items.find((i) => i.decision === 1)?.value.toLowerCase() ?? "project";
+  const thing = r.items.find((i) => i.decision === 1)?.value.toLowerCase() ?? TEMPLATES[r.template ?? "website"]?.noun ?? "project";
+  if (r.lang === "hinglish" || r.lang === "hindi") {
+    return [
+      `Hi! ${capitalise(thing)} ke baare mein message karne ke liye thanks. Quote bhejne se pehle kuch chhote sawaal:`,
+      "",
+      ...qs.map((q, n) => `${n + 1}. ${toHinglish(q.text)}`),
+      "",
+      "Thank you!",
+    ].join("\n");
+  }
   return [
     `Hi! Thanks for reaching out about the ${thing}. Before I share a quote, a few quick questions:`,
     "",

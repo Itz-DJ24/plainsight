@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useState, type ReactNode } from "react";
 import type { Gap, Item, Question, Review } from "@/lib/types";
-import { decision as getDecision, IMPACT, UNCERTAINTY } from "@/lib/checklist";
+import { IMPACT, UNCERTAINTY } from "@/lib/checklist";
+import { templateDecision } from "@/lib/templates";
 import { segment } from "@/lib/text";
 import { capitalise } from "@/lib/text";
 import { itemValue } from "@/lib/compose";
@@ -49,7 +50,8 @@ export function WhyContent({
   if (!selected) {
     return <p className="m-0 text-sm text-muted">Select any item to see why it got its label.</p>;
   }
-  const d = item ? (item.decision ? getDecision(item.decision) : null) : getDecision((selected as { gap: Gap }).gap.decision);
+  const did = item ? item.decision : (selected as { gap: Gap }).gap.decision;
+  const d = did ? templateDecision(review.template ?? "website", did) ?? null : null;
   const question: Question | undefined = item
     ? review.questions.find((q) => q.itemId === item.id)
     : review.questions.find((q) => q.status === "missing" && q.decision === (selected as { gap: Gap }).gap.decision);
@@ -100,6 +102,18 @@ export function WhyContent({
                 <span><strong>Receipt Check:</strong> {item.receipts[0].match === "exact" ? "exact match found, so the item is kept." : "near match (within 10%), kept as approximate."}{" "}
                   <span className="text-muted">Proposed by {item.source === "ai" ? "the AI" : "the rules"}.</span></span>
               </li>
+              {item.receipts.some((x) => x.from === "reply") && (
+                <li className="flex gap-2.5">
+                  <Icon name="msg" size={16} strokeWidth={2.3} className="text-violet" />
+                  <span><strong>From the client&apos;s reply</strong> (version {review.version}).</span>
+                </li>
+              )}
+              {item.edited && (
+                <li className="flex gap-2.5">
+                  <Icon name="check" size={16} strokeWidth={2.3} className="text-ok" />
+                  <span><strong>Confirmed by you:</strong> your edit counts as answered and closes its question.</span>
+                </li>
+              )}
               {item.reasons.map((r) => (
                 <li key={r} className="flex gap-2.5">
                   <Icon name={item.status === "confirmed" ? "check" : "help"} size={16} strokeWidth={2.3} className={item.status === "confirmed" ? "text-ok" : "text-warn"} />

@@ -3,7 +3,7 @@
 import type { DecisionId, Proposal } from "./types";
 import { segment } from "./text";
 
-const HEDGE = /\b(maybe|might|possibly|perhaps|later|in (?:the )?future|eventually|if possible|nice to have|optional(?:ly)?|not sure|someday|down the line|phase 2|could also)\b/i;
+export const HEDGE = /\b(maybe|might|possibly|perhaps|later|in (?:the )?future|eventually|if possible|nice to have|optional(?:ly)?|not sure|someday|down the line|phase 2|could also|shayad|shaayad|ho sake to|dekhte hain|baad (?:mein|me|main)|abhi nahi|zaroori nahi)\b|(?<![\p{L}\p{M}])(?:शायद|बाद में|देखते हैं)(?![\p{L}\p{M}])/iu;
 
 export const VAGUE_WORDS = [
   "modern", "simple", "clean", "minimal", "minimalist", "elegant", "professional", "attractive", "beautiful", "sleek",
@@ -11,12 +11,16 @@ export const VAGUE_WORDS = [
   "good-looking", "classy", "luxurious", "fancy", "vibrant", "aesthetic", "nice", "good", "great", "amazing", "awesome",
   "quickly", "quick", "asap", "soon", "fast", "urgent", "urgently", "flexible", "reasonable", "affordable", "cheap",
   "few", "some", "several", "multiple", "many", "couple", "basic", "etc", "everything", "user-friendly", "responsive-ish",
+  // Hinglish
+  "jaldi", "achha", "accha", "acha", "sundar", "badhiya", "badiya", "mast", "thoda", "kuch", "sasta", "zabardast",
 ];
 const VAGUE_RE = new RegExp(`\\b(${VAGUE_WORDS.map((w) => w.replace(/-/g, "\\-")).join("|")})\\b`, "i");
 
+const VAGUE_DEV = /(?<![\p{L}\p{M}])(जल्दी|अच्छा|अच्छी|सुंदर|बढ़िया|सिंपल|मॉडर्न|सस्ता|कुछ)(?![\p{L}\p{M}])/u;
+
 export function vagueWord(s: string): string | null {
   if (/nice to have/i.test(s)) return null;
-  const m = VAGUE_RE.exec(s);
+  const m = VAGUE_RE.exec(s) ?? VAGUE_DEV.exec(s);
   return m ? m[1] : null;
 }
 
@@ -25,9 +29,9 @@ export const CALENDAR_DATE = new RegExp(
   `\\b(?:\\d{1,2}(?:st|nd|rd|th)?\\s+(?:of\\s+)?${MONTH}\\b(?:\\s+\\d{4})?|${MONTH}\\s+\\d{1,2}(?:st|nd|rd|th)?\\b(?:,?\\s+\\d{4})?|\\d{1,2}[/.-]\\d{1,2}[/.-]\\d{2,4})`,
   "i",
 );
-export const MONEY = /(?:₹|rs\.?|inr|\$|usd|€|£)\s?\d[\d,]*(?:\.\d+)?\s?(?:k|lakhs?|l|cr|crores?)?\b|\b\d[\d,]*(?:\.\d+)?\s?(?:k|lakhs?|crores?|rupees|rs|inr|dollars|usd)\b/i;
-export const NUMBER = /\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|unlimited)\b/i;
-export const DURATION = /\b(?:\d+|one|two|three|four|six|twelve)\s+(?:days?|weeks?|months?|years?)\b/i;
+export const MONEY = /(?:₹|rs\.?|inr|\$|usd|€|£)\s?\d[\d,]*(?:\.\d+)?\s?(?:k|lakhs?|l|cr|crores?)?\b|\b\d[\d,]*(?:\.\d+)?\s?(?:k|lakhs?|crores?|rupees|rupaye|rupay|rs|inr|dollars|usd|hazaar|hazar|hajar)\b/i;
+export const NUMBER = /\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|unlimited|do|teen|chaar|paanch)\b/i;
+export const DURATION = /\b(?:\d+|one|two|three|four|six|twelve|ek|do|teen|chhe)\s+(?:days?|weeks?|months?|years?|din|hafte|mahine|mahina|saal)\b/i;
 export const REFERENCE = /(https?:\/\/\S+|\b[\w-]+\.(?:com|in|co|org|io|net|app)\b\S*|\blike\s+[A-Z][\w&'.-]+|similar to\s+\S+|#[0-9a-f]{6}\b|\b(?:blue|green|red|white|black|yellow|orange|purple|pink|brown|beige|gold|grey|gray|pastel)\b)/i;
 
 interface Hit {
@@ -51,7 +55,7 @@ function* findAll(re: RegExp, text: string, valueGroup = 0, quoteGroup = 0): Gen
 }
 
 /** The clause (between , ; — and sentence ends) that contains position pos. */
-function clauseAt(text: string, pos: number): { text: string; start: number } {
+export function clauseAt(text: string, pos: number): { text: string; start: number } {
   const sents = segment(text);
   const s = sents.find((x) => pos >= x.start && pos < x.end) ?? { text, start: 0, end: text.length };
   const rel = pos - s.start;
@@ -73,7 +77,7 @@ const DELIVERABLE = /\b(e-?commerce (?:website|site|store)|online (?:store|shop)
 
 const PAGE_NAMES = "home|landing|menu|about(?: us)?|contact(?: us)?|services?|gallery|blog|pricing|faq|shop|products?|checkout|login|team|careers|portfolio|testimonials|booking|events?|order";
 const PAGE = new RegExp(`\\b(?:(?:a|an|the|our|one)\\s+)?(${PAGE_NAMES})\\s+(?:page|screen)s?\\b`, "gi");
-const PAGE_LIST = new RegExp(`\\b((?:(?:${PAGE_NAMES}),\\s*)*(?:${PAGE_NAMES})\\s+and\\s+(?:${PAGE_NAMES}))\\s+pages\\b`, "gi");
+const PAGE_LIST = new RegExp(`\\b((?:(?:${PAGE_NAMES}),\\s*)*(?:${PAGE_NAMES})\\s+(?:and|aur)\\s+(?:${PAGE_NAMES}))\\s+pages\\b`, "gi");
 const PAGE_COUNT = /\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten)[- ](?:page|screen)s?\b/gi;
 const PAGE_VAGUE = /\b(?:a few|some|several|multiple|many|a couple of|few)\s+(?:pages|screens)\b/gi;
 
@@ -81,19 +85,21 @@ const FEATURE = /\b(?:(?:a|an|the|some)\s+)?(contact form|enquiry form|inquiry f
 
 const ASSET_FROM_CLIENT = /\b((?:we|i)(?:'ll|’ll| will| can| shall|'d|’d| would| already)?\s+(?:send|share|provide|give|supply|write|handle|take|have)\b[^.,;!?\n]{0,40}?\b(logo|brand ?kit|photos?|images|pictures|content|text|copy|menu|prices|videos?|product details|descriptions?))\b/gi;
 const ASSET_NOUN_FIRST = /\b((content|text|copy|photos?|images|pictures|logo|descriptions?)\s+(?:we|i)(?:'ll|’ll| will| can| shall)?\s+(?:send|share|provide|give|supply|write)\b(?:[^.,;!?\n]{0,20}?\blater\b)?)/gi;
+const ASSET_HINGLISH = /\b((logo|photos?|images|content|text|menu|prices|tasveer(?:en|ein)?|details)\s+(?:hum|main|mai|ham)\s+(?:bhej|de|likh|bana)\w*(?:\s+(?:denge|dege|dunga|dungi|lenge))?)/gi;
 const ASSET_FROM_YOU = /\b(you(?:'ll|’ll| will| can| should| need to| have to)?\s+(?:write|create|provide|handle|source|take|arrange|prepare)\b[^.,;!?\n]{0,30}?\b(content|text|copy|photos?|images|pictures|logo))\b/gi;
 export const CONTENT_NOUN = /\b(content|text|copy|photos?|images|pictures|menu|prices|videos?|product details|descriptions?)\b/i;
 
-const DEADLINE_RELATIVE = /\b(?:(?:by|before|until|till)\s+)?(?:next week|this week|next month|this month|end of (?:the )?(?:week|month|year))\b|\b(?:by|before|within|in|until|till)\s+(?:(?:\d+|one|two|three|four|a couple of)\s+(?:days?|weeks?|months?)|(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)|diwali|christmas|new year)\b/gi;
+const DEADLINE_RELATIVE = /\b(?:(?:by|before|until|till)\s+)?(?:next week|this week|next month|this month|end of (?:the )?(?:week|month|year))\b|\b(?:agle hafte|is hafte|agle mahine|is mahine|kal|parso|(?:\d+|do|teen|ek) (?:din|hafte|mahine)(?: mein| me)?)(?: tak)?\b|\b(?:by|before|within|in|until|till)\s+(?:(?:\d+|one|two|three|four|a couple of)\s+(?:days?|weeks?|months?)|(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)|diwali|christmas|new year)\b/gi;
 const DEADLINE_DATE = new RegExp(`\\b(?:(?:by|before|on|until|till)\\s+)?${CALENDAR_DATE.source}`, "gi");
-const DEADLINE_GENERIC = /\b(asap|as soon as possible|urgently|urgent|quickly|right away|immediately|soon)\b/gi;
+const DEADLINE_GENERIC = /\b(asap|as soon as possible|urgently|urgent|quickly|right away|immediately|soon|jaldi(?: se)?|turant)\b/gi;
 
 const BUDGET_AMOUNT = new RegExp(`(?:\\b(?:budget|pay|price|cost)[^.;!?\\n]{0,25}?)?(?:${MONEY.source})`, "gi");
 const BUDGET_VAGUE = /\b((?:our |the |my )?(?:budget|price|pricing|cost|payment)[^.;!?\n]{0,25}?\b(flexible|tight|limited|low|small|reasonable|open|not fixed|negotiable|decent|affordable|cheap|no issue|not an issue))\b|\b((?:low|small|tight|limited|decent|good) budget|affordable|reasonably priced|budget[- ]friendly)\b/gi;
 
-const HOSTING = /\b(hosting|domain(?: name)?|server|godaddy|hostinger|bluehost|aws|vercel|netlify)\b/gi;
-const REVISIONS = /\b((?:\d+|one|two|three|four|five|unlimited)\s+(?:rounds?\s+of\s+)?(?:revisions?|changes|iterations|edits))\b|\b(revisions?|rounds of changes|sign[- ]?off|until we(?:'re| are) happy|approval)\b/gi;
+const HOSTING = /\b(hosting|domain(?: name)?|server|godaddy|hostinger|bluehost|aws|vercel|netlify|shopify|woocommerce|wix|play store account|backend)\b/gi;
+const REVISIONS = /\b((?:\d+|one|two|three|four|five|unlimited|do|teen)\s+(?:rounds?\s+of\s+|baar\s+)?(?:revisions?|changes|iterations|edits|concepts|badlav))\b|\b(revisions?|rounds of changes|sign[- ]?off|until we(?:'re| are) happy|approval)\b/gi;
 const SUPPORT = /\b(support|maintenance|maintain|amc|bug fixes|after (?:the )?launch|post[- ]launch)\b/gi;
+const CLIENT_HINGLISH = /\b(?:hamari|hamara|hamare|meri|mera)\s+(?:[A-Z][\w]+\s+(?:mein|me)\s+)?(?:ek\s+)?([^.,;!?\n]{3,40}?)\s+(?:hai|hain)\b/gi;
 const CLIENT = /\b(?:we|i)(?:'re|’re| are| run| own| manage|'m|’m| am)\s+(?:a|an)\s+([^.,;!?\n]{3,60}?)(?=\s*(?:[.,;!?\n]|$|\s+and\s+(?:we|i)\b))/gi;
 
 function propose(
@@ -104,8 +110,9 @@ function propose(
   quote: string,
   hedged = false,
 ) {
-  const key = `${decision}|${label}|${value.toLowerCase()}`;
-  if (out.some((p) => `${p.decision}|${p.label}|${p.value.toLowerCase()}` === key)) return;
+  // Same value in a different sentence is kept: a later mention (e.g. the client's reply) can settle it.
+  const key = `${decision}|${label}|${value.toLowerCase()}|${quote.toLowerCase()}`;
+  if (out.some((p) => `${p.decision}|${p.label}|${p.value.toLowerCase()}|${p.quote.toLowerCase()}` === key)) return;
   out.push({ decision, label, value, quote, hedged, source: "rules" });
 }
 
@@ -118,8 +125,8 @@ export function rulesExtract(text: string): Proposal[] {
   const out: Proposal[] = [];
 
   // Context: who the client is
-  for (const h of findAll(CLIENT, text, 1, 1)) {
-    if (/\b(logo|budget|website|deadline|domain)\b/i.test(h.value)) continue;
+  for (const h of [...findAll(CLIENT, text, 1, 1), ...findAll(CLIENT_HINGLISH, text, 1, 1)]) {
+    if (/\b(logo|budget|website|deadline|domain|paas)\b/i.test(h.value)) continue;
     propose(out, null, "Client", h.value, h.quote);
     break;
   }
@@ -135,6 +142,11 @@ export function rulesExtract(text: string): Proposal[] {
     seenDeliv.add(v);
     const { hedged, clause } = hedgedAt(text, h.start);
     propose(out, 1, "Deliverable", h.value, hedged ? clause : h.value === "logo" ? h.quote.replace(/^(?:make|design|create|need|want)\s+(?:me\s+)?/i, "") : h.quote, hedged);
+  }
+
+  if (!seenDeliv.size) {
+    const sell = /\b(sell(?:ing)?\s+(?:my|our|the)?\s*[\w\s-]{2,30}?\s+online|online (?:dukaan|dukan))\b/i.exec(text);
+    if (sell) propose(out, 1, "Deliverable", sell[1], sell[1]);
   }
 
   // 2 Pages
@@ -169,6 +181,10 @@ export function rulesExtract(text: string): Proposal[] {
     const { hedged } = hedgedAt(text, h.start);
     propose(out, 4, "Asset from client", h.value, h.quote, hedged || /later/i.test(h.quote));
   }
+  for (const h of findAll(ASSET_HINGLISH, text, 2, 1)) {
+    const { hedged } = hedgedAt(text, h.start);
+    propose(out, 4, "Asset from client", h.value, h.quote, hedged);
+  }
   for (const h of findAll(ASSET_FROM_YOU, text, 2, 1)) {
     const { hedged } = hedgedAt(text, h.start);
     propose(out, 4, "Asset from you", h.value, h.quote, hedged);
@@ -181,6 +197,9 @@ export function rulesExtract(text: string): Proposal[] {
     propose(out, 5, "Design reference", h.value.replace(/[.,;]+$/, ""), h.quote.replace(/[.,;]+$/, ""));
   }
 
+  for (const h of findAll(/\b(?:look|style|feel|design|vibe)\s+of\s+((?:https?:\/\/)?[\w-]+\.(?:com|in|co|org|io|net)\S*)/gi, text, 1, 0)) {
+    propose(out, 5, "Design reference", h.value.replace(/[.,;]+$/, ""), h.quote.replace(/[.,;]+$/, ""));
+  }
   for (const h of findAll(/\b(colou?rs?\s*(?:are|is|:|should be|like)?\s*((?:blue|green|red|white|black|yellow|orange|purple|pink|brown|beige|gold|grey|gray|pastel|navy|maroon)(?:\s*(?:,|and|&)\s*(?:blue|green|red|white|black|yellow|orange|purple|pink|brown|beige|gold|grey|gray|pastel|navy|maroon))*))/gi, text, 2, 1)) {
     propose(out, 5, "Design reference", h.value, h.quote);
   }
@@ -212,7 +231,7 @@ export function rulesExtract(text: string): Proposal[] {
   for (const h of findAll(HOSTING, text)) {
     const c = clauseAt(text, h.start);
     const sent = segment(text).find((x) => h.start >= x.start && h.start < x.end)?.text ?? c.text;
-    const owned = /\b(we|i)\s+(already\s+)?(have|own|bought|purchased)\b|\byou\s+(will|can|should)\s+(buy|arrange|set (?:it )?up|handle)\b/i.test(sent);
+    const owned = /\b(we|i)\s+(already\s+)?(have|own|bought|purchased)\b|\byou\s+(will|can|should)\s+(buy|arrange|set (?:it )?up|handle)\b|\bplease\s+(arrange|buy|handle|set (?:it|them) up)\b|\b(hamare|mere)\s+paas\b|\baap\s+(?:hi\s+)?(arrange|le|kharid|handle)/i.test(sent);
     propose(out, 8, "Hosting & domain", h.value, owned ? sent.replace(/[.!?]+$/, "") : c.text, !owned);
     break;
   }
@@ -232,5 +251,22 @@ export function rulesExtract(text: string): Proposal[] {
     break;
   }
 
+  // Hindi (Devanagari) basics: deliverable and budget words.
+  for (const m of text.matchAll(/(?<![\p{L}\p{M}])(वेबसाइट|ऐप|एप|लोगो)(?![\p{L}\p{M}])/gu)) {
+    if (out.some((p) => p.decision === 1)) break;
+    const { hedged, clause } = hedgedAt(text, m.index ?? 0);
+    propose(out, 1, "Deliverable", m[1], hedged ? clause : m[1], hedged);
+  }
+  if (!out.some((p) => p.decision === 7)) {
+    const b = /(?<![\p{L}\p{M}])बजट(?![\p{L}\p{M}])/u.exec(text);
+    if (b) {
+      const c = clauseAt(text, b.index);
+      propose(out, 7, "Budget", c.text, c.text, !MONEY.test(c.text));
+    }
+  }
+  if (!out.some((p) => p.decision === 6)) {
+    const d = /(?<![\p{L}\p{M}])(जल्दी|अगले हफ्ते(?: तक)?|अगले महीने(?: तक)?)(?![\p{L}\p{M}])/u.exec(text);
+    if (d) propose(out, 6, "Deadline", d[1], d[1]);
+  }
   return out;
 }

@@ -2,7 +2,10 @@
 
 export type Status = "confirmed" | "unclear" | "missing";
 export type Category = "Scope" | "Time" | "Money" | "Content" | "Platform" | "Style";
-export type DecisionId = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
+/** 1–10 are the core decisions; 11+ are template-specific decisions. */
+export type DecisionId = number;
+export type TemplateId = "website" | "app" | "logo" | "ecommerce";
+export type Lang = "en" | "hinglish" | "hindi";
 export type Source = "rules" | "ai";
 export type Mode = "ai" | "ai-fallback" | "rules";
 
@@ -13,6 +16,7 @@ export interface Receipt {
   end: number;
   sentence: number; // 1-based sentence index
   match: "exact" | "approximate";
+  from?: "request" | "reply"; // which message the quote came from (answer loop)
 }
 
 /** One requirement-like item shown to the user. */
@@ -26,6 +30,7 @@ export interface Item {
   reasons: string[]; // why this label, in plain words
   source: Source;
   edited?: { value: string; at: string };
+  excluded?: boolean; // client said "not in this version"
 }
 
 /** A checklist decision with nothing in the request. */
@@ -82,6 +87,14 @@ export interface Review {
   dropped: DroppedProposal[];
   proposedByAi: number;
   notes: string[];
+  template: TemplateId;
+  templateAuto: TemplateId; // what detection picked
+  allItems: Item[]; // items for every template; `items` is the view for `template`
+  lang: Lang;
+  version: number; // 1 = first request, 2+ = after client replies
+  parentId?: string;
+  replyFrom?: number; // offset in `text` where the client's reply starts
+  replies?: string[];
 }
 
 /** What the extractor (rules or AI) proposes before the Receipt Check. */
@@ -91,5 +104,6 @@ export interface Proposal {
   value: string;
   quote: string;
   hedged?: boolean;
+  why?: string; // rules can explain why an item is Unclear
   source: Source;
 }

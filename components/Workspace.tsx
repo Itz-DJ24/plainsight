@@ -2,8 +2,9 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { Item, Question, Review } from "@/lib/types";
-import { CHECKLIST } from "@/lib/checklist";
+import type { Item, Question, Review, TemplateId } from "@/lib/types";
+import { applyTemplate } from "@/lib/engine";
+import { TEMPLATES, TEMPLATE_LIST } from "@/lib/templates";
 import { capitalise, wordCount } from "@/lib/text";
 import { briefMarkdown, clientMessage, itemValue, questionsMarkdown } from "@/lib/compose";
 import { getReview, getReviews, getSelection, getSettings, saveReview, saveSelection, type Settings } from "@/lib/store";
@@ -15,7 +16,15 @@ export const SAMPLES = {
   bakery:
     "Hi! We run a small bakery in Pune. We need a modern website quickly — a home page, a menu page and a contact form. Maybe online orders later. We'll send you our logo. Keep it simple, and can it be done by next week? Budget is flexible.",
   oneline: "Build a modern website quickly",
+  hinglish:
+    "Hi! Hamari Pune mein ek chhoti bakery hai. Ek modern website chahiye jaldi — home page, menu page aur ek contact form. Online order shayad baad mein. Logo hum bhej denge. Simple rakhna, aur kya agle hafte tak ho jayega? Budget flexible hai.",
+  logo: "Need a logo for my cafe called Brew Theory. Minimal style, something warm. Need files for signage and Instagram. 3 concepts please. Budget ₹8,000, by 5 January.",
+  store: "I want to sell my handmade candles online. Around 40 products, some with sizes. Need UPI and cash on delivery. Delivery pan-India. Budget 60k, ideally live before Diwali.",
 };
+
+/** A sample client answer to the bakery questions (answer loop demo). */
+export const SAMPLE_REPLY =
+  "Thanks! Done means the site is live with all pages working, and 2 rounds of changes are included. We'll send the menu text, prices and photos by Friday. Online orders can wait for phase 2. We need it live by 20 December. Our budget is ₹25,000. We don't have hosting or a domain, please arrange them. Support for 3 months after launch would be great. We like the look of theobroma.in.";
 
 const PIPE: [string, "AI" | "You" | "Code", string][] = [
   ["Paste", "You", "You paste the request as written."],
@@ -122,15 +131,60 @@ export default function Workspace() {
   const onEdit = useCallback(
     (item: Item, value: string | null) => {
       if (!review) return;
-      const items = review.items.map((i) =>
+      const allItems = (review.allItems ?? review.items).map((i) =>
         i.id === item.id ? { ...i, edited: value ? { value, at: new Date().toISOString() } : undefined } : i,
       );
-      const next = { ...review, items };
+      const next = applyTemplate({ ...review, allItems }, review.template);
       saveReview(next);
       setReview(next);
-      if (selected?.kind === "item") setSelected({ kind: "item", item: items.find((i) => i.id === item.id)! });
+      if (selected?.kind === "item") {
+        const it = next.items.find((i) => i.id === item.id);
+        setSelected(it ? { kind: "item", item: it } : null);
+      }
     },
     [review, selected],
+  );
+
+  // Switching project type re-scores the same checked items in the browser: no new request.
+  const onTemplate = useCallback(
+    (t: TemplateId) => {
+      if (!review || t === review.template) return;
+      const next = applyTemplate(review, t);
+      saveReview(next);
+      setReview(next);
+      setSelected(null);
+    },
+    [review],
+  );
+
+  const onReply = useCallback(
+    async (answer: string) => {
+      if (!review) return;
+      setError(null);
+      setLoading(true);
+      try {
+        const res = await fetch("/api/reply", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            version: { id: review.id, text: review.text, replies: review.replies, template: review.template, version: review.version ?? 1, replyFrom: review.replyFrom },
+            reply: answer,
+            mask: settings.mask,
+            mode: settings.mode,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error ?? "Something went wrong.");
+        saveReview(data as Review);
+        setReview(data as Review);
+        router.push(stepHref("review", (data as Review).id));
+      } catch (e) {
+        setError((e as Error).message || "Could not reach the server. Check your connection and try again.");
+      } finally {
+        setLoading(false);
+      }
+    },
+    [review, router, settings],
   );
 
   const step: Step = review ? stepParam : "paste";
@@ -156,9 +210,9 @@ export default function Workspace() {
       {step === "paste" && (
         <PasteStep text={text} setText={setText} settings={settings} loading={loading} error={error} onRun={() => run(text)} />
       )}
-      {step === "review" && review && <ReviewStep review={review} onSelect={setSelected} />}
+      {step === "review" && review && <ReviewStep review={review} onSelect={setSelected} onTemplate={onTemplate} />}
       {step === "brief" && review && <BriefStep review={review} selected={selected} onSelect={setSelected} onEdit={onEdit} />}
-      {step === "questions" && review && <QuestionsStep review={review} />}
+      {step === "questions" && review && <QuestionsStep review={review} onReply={onReply} loading={loading} error={error} />}
       {step !== "brief" && <WhyOverlay review={review!} selected={selected} onClose={() => setSelected(null)} onEdit={onEdit} />}
       {step === "brief" && (
         <div className="xl:hidden">
@@ -209,7 +263,7 @@ function PasteStep({ text, setText, settings, loading, error, onRun }: { text: s
     <div className="grid gap-6 p-4 lg:grid-cols-[minmax(0,1fr)_360px] lg:px-8 lg:py-7">
       <div className="flex min-w-0 flex-col gap-5">
         <section className="flex flex-col gap-3.5 lg:rounded-2xl lg:border lg:border-line lg:bg-white lg:p-6">
-          <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="flex flex-col gap-3">
             <div className="flex flex-col gap-1">
               <label htmlFor="req" className="font-serif text-[22px] font-bold lg:text-xl">Client request</label>
               <span className="text-sm text-muted lg:text-[13px]">Paste it exactly as the client wrote it.</span>
@@ -217,7 +271,10 @@ function PasteStep({ text, setText, settings, loading, error, onRun }: { text: s
             <div className="hidden items-center gap-2 lg:flex">
               <span className="text-[13px] text-muted">Try a sample:</span>
               {sampleBtn("Bakery website", SAMPLES.bakery)}
-              {sampleBtn("One-line request", SAMPLES.oneline)}
+              {sampleBtn("Hinglish", SAMPLES.hinglish)}
+              {sampleBtn("Logo", SAMPLES.logo)}
+              {sampleBtn("Online store", SAMPLES.store)}
+              {sampleBtn("One line", SAMPLES.oneline)}
             </div>
           </div>
           <textarea
@@ -241,7 +298,7 @@ function PasteStep({ text, setText, settings, loading, error, onRun }: { text: s
           </div>
           <div className="flex flex-col gap-2 lg:hidden">
             <span className="text-[13px] font-semibold text-muted">Or try a sample</span>
-            <div className="flex gap-2">{sampleBtn("Bakery website", SAMPLES.bakery)}{sampleBtn("One-line request", SAMPLES.oneline)}</div>
+            <div className="flex flex-wrap gap-2">{sampleBtn("Bakery website", SAMPLES.bakery)}{sampleBtn("Hinglish", SAMPLES.hinglish)}{sampleBtn("Logo", SAMPLES.logo)}{sampleBtn("Online store", SAMPLES.store)}{sampleBtn("One line", SAMPLES.oneline)}</div>
           </div>
           <Link href="/history#settings" className="flex items-start gap-3 rounded-[14px] border border-line bg-white p-3.5 text-sm leading-snug text-ink no-underline lg:hidden">
             <Icon name={settings.mask ? "lock" : "info"} className="mt-0.5 text-violet" />
@@ -257,14 +314,15 @@ function PasteStep({ text, setText, settings, loading, error, onRun }: { text: s
         </section>
         <section className="hidden flex-col gap-3.5 rounded-2xl border border-line bg-white px-6 py-[22px] lg:flex">
           <div className="flex items-baseline justify-between gap-4">
-            <h2 className="m-0 font-serif text-lg font-bold">Every request is checked against 10 decisions</h2>
-            <span className="text-[13px] text-muted">Any decision the client didn&apos;t mention shows up as Missing.</span>
+            <h2 className="m-0 font-serif text-lg font-bold">Every request is checked against the decisions for its project type</h2>
+            <span className="text-[13px] text-muted">Detected automatically; you can switch after the review. English, Hinglish and Hindi.</span>
           </div>
-          <ol className="m-0 grid list-none grid-cols-5 gap-2 p-0">
-            {CHECKLIST.map((d) => (
-              <li key={d.id} className="flex flex-col gap-0.5 rounded-[10px] border border-line bg-paper px-3 py-2.5">
-                <span className="text-[11px] font-bold text-violet">{String(d.id).padStart(2, "0")} · {d.category.toUpperCase()}</span>
-                <span className="text-[13px] font-semibold">{d.short}</span>
+          <ol className="m-0 grid list-none grid-cols-4 gap-2 p-0">
+            {TEMPLATE_LIST.map((t) => (
+              <li key={t.id} className="flex flex-col gap-1 rounded-[10px] border border-line bg-paper px-3 py-2.5">
+                <span className="text-[11px] font-bold text-violet">{t.decisions.length} DECISIONS</span>
+                <span className="text-[14px] font-semibold">{t.name}</span>
+                <span className="text-[12px] leading-snug text-muted">{t.decisions.slice(0, 5).map((d) => d.short).join(" · ")}…</span>
               </li>
             ))}
           </ol>
@@ -331,7 +389,9 @@ function ItemCard({ item, onClick, rules }: { item: Item; onClick: () => void; r
         <Eyebrow>{item.label}{item.decision ? ` · ${String(item.decision).padStart(2, "0")}` : ""}</Eyebrow>
         <span className="text-base font-semibold">
           {capitalise(itemValue(item))}
-          {item.edited && <span className="ml-2 rounded-full bg-violet-soft px-2 py-0.5 align-middle text-[11px] font-bold text-violet">edited</span>}
+          {item.edited && <span className="ml-2 rounded-full bg-violet-soft px-2 py-0.5 align-middle text-[11px] font-bold text-violet">confirmed by you</span>}
+          {item.excluded && <span className="ml-2 rounded-full bg-ok-bg px-2 py-0.5 align-middle text-[11px] font-bold text-ok">not in this version</span>}
+          {item.receipts.some((r) => r.from === "reply") && <span className="ml-2 rounded-full bg-peach-soft px-2 py-0.5 align-middle text-[11px] font-bold text-peach-ink">from reply</span>}
         </span>
         <span className="flex flex-wrap gap-x-2">{item.receipts.map((r, i) => <Quote key={i} text={r.quote} />)}</span>
         {item.status === "unclear" && (
@@ -352,11 +412,11 @@ function shortReason(i: Item): string {
   return r.replace(/\.$/, "").replace(/\s*\(G2\)/, "");
 }
 
-function GapCard({ gap, onClick, rules }: { gap: Review["gaps"][number]; onClick: () => void; rules: boolean }) {
+function GapCard({ gap, onClick, rules, review }: { gap: Review["gaps"][number]; onClick: () => void; rules: boolean; review: Review }) {
   return (
     <li>
       <button type="button" onClick={onClick} className="flex w-full cursor-pointer flex-col gap-1 rounded-xl border border-line bg-white px-3.5 py-[11px] text-left text-ink hover:border-violet">
-        <Eyebrow>{CHECKLIST[gap.decision - 1].short} · {String(gap.decision).padStart(2, "0")}</Eyebrow>
+        <Eyebrow>{TEMPLATES[review.template ?? "website"].decisions.find((d) => d.id === gap.decision)?.short ?? "Decision"}</Eyebrow>
         <span className="text-base font-semibold">{gap.label}</span>
         <span className="text-[13px] text-muted">{gap.note}</span>
         <span className="flex items-center gap-1.5 text-xs font-semibold text-miss">
@@ -391,9 +451,19 @@ function RequestText({ review, onSelect }: { review: Review; onSelect: (s: Selec
     .sort((a, b) => a.r.start - b.r.start);
   const parts: React.ReactNode[] = [];
   let pos = 0;
+  const rf = review.replyFrom;
+  let divided = false;
+  const plain = (a: number, b: number) => {
+    if (rf !== undefined && !divided && a <= rf && rf <= b) {
+      divided = true;
+      parts.push(review.text.slice(a, rf).replace(/\s+$/, ""));
+      parts.push(<span key="reply-divider" className="my-2 block border-t border-dashed border-line-strong pt-2 text-[11px] font-bold tracking-[0.08em] text-peach-ink">CLIENT&apos;S REPLY</span>);
+      parts.push(review.text.slice(rf, b));
+    } else if (b > a) parts.push(review.text.slice(a, b));
+  };
   marks.forEach(({ r, i }, n) => {
     if (r.start < pos) return; // skip overlaps
-    if (r.start > pos) parts.push(review.text.slice(pos, r.start));
+    plain(pos, r.start);
     parts.push(
       <button
         key={n}
@@ -407,11 +477,11 @@ function RequestText({ review, onSelect }: { review: Review; onSelect: (s: Selec
     );
     pos = r.end;
   });
-  if (pos < review.text.length) parts.push(review.text.slice(pos));
+  if (pos < review.text.length) plain(pos, review.text.length);
   return (
     <details className="group rounded-[14px] border border-line bg-white px-4 py-3 lg:rounded-2xl lg:px-[22px]" open>
       <summary className="flex min-h-8 cursor-pointer list-none items-center justify-between gap-3 text-[13px] font-semibold text-muted">
-        <span className="flex items-center gap-2"><Eyebrow>Client request</Eyebrow>{review.masked && review.maskedCount > 0 && <span className="text-xs font-medium">· {review.maskedCount} personal detail{review.maskedCount > 1 ? "s" : ""} hidden</span>}</span>
+        <span className="flex items-center gap-2"><Eyebrow>{review.replyFrom !== undefined ? "Client request + reply" : "Client request"}</Eyebrow>{review.masked && review.maskedCount > 0 && <span className="text-xs font-medium">· {review.maskedCount} personal detail{review.maskedCount > 1 ? "s" : ""} hidden</span>}</span>
         <span className="flex items-center gap-1 text-xs">Click a highlight to see why<Icon name="chev" size={16} className="transition-transform group-open:rotate-180" /></span>
       </summary>
       <p className="m-0 mt-2 text-[15px] leading-[1.8] whitespace-pre-line text-ink">{parts}</p>
@@ -419,16 +489,54 @@ function RequestText({ review, onSelect }: { review: Review; onSelect: (s: Selec
   );
 }
 
-function ReviewStep({ review, onSelect }: { review: Review; onSelect: (s: Selected) => void }) {
+function TemplateBar({ review, onTemplate }: { review: Review; onTemplate: (t: TemplateId) => void }) {
+  return (
+    <div role="radiogroup" aria-label="Project type" className="flex flex-wrap items-center gap-1.5">
+      <span className="mr-1 text-[13px] font-semibold text-muted">Project type</span>
+      {TEMPLATE_LIST.map((t) => {
+        const on = review.template === t.id;
+        return (
+          <button key={t.id} type="button" role="radio" aria-checked={on} onClick={() => onTemplate(t.id)} className={`h-9 cursor-pointer rounded-full border px-3 text-[13px] font-semibold ${on ? "border-violet bg-violet text-white" : "border-line-strong bg-white text-ink hover:bg-mist"}`}>
+            {t.name}
+            {review.templateAuto === t.id && <span className={`ml-1.5 text-[10px] font-bold ${on ? "text-white/80" : "text-violet"}`}>AUTO</span>}
+          </button>
+        );
+      })}
+      {review.lang && review.lang !== "en" && <span className="ml-1 rounded-full bg-peach-soft px-2.5 py-1 text-[12px] font-bold text-peach-ink">{review.lang === "hindi" ? "Hindi" : "Hinglish"} request</span>}
+    </div>
+  );
+}
+
+function VersionBanner({ review }: { review: Review }) {
+  const saved = review.parentId ? getReview(review.parentId) : null;
+  // Compare under the same project type, so the numbers line up.
+  const parent = saved ? applyTemplate(saved, review.template ?? "website") : null;
+  if (!review.version || review.version < 2) return null;
+  const tpl = TEMPLATES[review.template ?? "website"];
+  const closed = parent ? tpl.decisions.filter((d) => parent.coverage.byDecision[d.id] !== "confirmed" && review.coverage.byDecision[d.id] === "confirmed") : [];
+  return (
+    <section aria-label="What changed" className="flex flex-col gap-2 rounded-[14px] border border-peach-ink/30 bg-peach-soft px-4 py-3 lg:rounded-2xl lg:px-[22px]">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span className="text-[13px] font-bold tracking-[0.06em] text-peach-ink">VERSION {review.version} · AFTER THE CLIENT&apos;S REPLY</span>
+        {parent && <span className="text-[13px] text-ink">Coverage {parent.coverage.answered} → <strong>{review.coverage.answered}</strong> of {tpl.decisions.length} · questions {parent.questions.length} → <strong>{review.questions.length}</strong></span>}
+        {parent && <Link href={stepHref("review", parent.id)} className="text-[13px] font-semibold">See version {review.version - 1}</Link>}
+      </div>
+      {closed.length > 0 && <span className="text-[13px] text-ink">Now answered: {closed.map((d) => d.short).join(" · ")}</span>}
+    </section>
+  );
+}
+
+function ReviewStep({ review, onSelect, onTemplate }: { review: Review; onSelect: (s: Selected) => void; onTemplate: (t: TemplateId) => void }) {
   const [filter, setFilter] = useState<Tone>("unclear");
-  const conf = review.items.filter((i) => i.status === "confirmed");
-  const unc = review.items.filter((i) => i.status === "unclear");
+  const conf = review.items.filter((i) => i.status === "confirmed" || i.edited);
+  const unc = review.items.filter((i) => i.status === "unclear" && !i.edited);
+  const tpl = TEMPLATES[review.template ?? "website"];
   const rules = review.mode === "rules";
   const { answered: a, unclear: u, missing: m } = review.coverage;
   const counts = { confirmed: conf.length, unclear: unc.length, missing: review.gaps.length };
   const list = (tone: Tone) =>
     tone === "missing"
-      ? review.gaps.map((g) => <GapCard key={g.id} gap={g} rules={rules} onClick={() => onSelect({ kind: "gap", gap: g })} />)
+      ? review.gaps.map((g) => <GapCard key={g.id} gap={g} rules={rules} review={review} onClick={() => onSelect({ kind: "gap", gap: g })} />)
       : (tone === "confirmed" ? conf : unc).map((i) => <ItemCard key={i.id} item={i} onClick={() => onSelect({ kind: "item", item: i })} />);
 
   return (
@@ -438,21 +546,23 @@ function ReviewStep({ review, onSelect }: { review: Review; onSelect: (s: Select
           <Icon name="info" size={16} className="text-violet" /> {review.notes[0]} Missing items are shown as “not checked by AI”.
         </p>
       )}
+      <VersionBanner review={review} />
+      <TemplateBar review={review} onTemplate={onTemplate} />
       <section aria-label="Coverage" className="grid items-center gap-4 rounded-[14px] border border-line bg-white p-4 lg:grid-cols-[minmax(0,1fr)_330px_auto] lg:gap-6 lg:rounded-2xl lg:px-[22px] lg:py-[18px]">
         <div className="flex min-w-0 flex-col gap-2.5">
           <div className="flex flex-wrap items-baseline justify-between gap-x-3 lg:justify-start">
-            <h2 className="m-0 font-serif text-lg font-bold"><span className="lg:hidden">{review.title}</span><span className="hidden lg:inline">Coverage across 10 decisions</span></h2>
+            <h2 className="m-0 font-serif text-lg font-bold"><span className="lg:hidden">{review.title}</span><span className="hidden lg:inline">Coverage across {tpl.decisions.length} decisions</span></h2>
             <span className="text-[13px] text-muted">{a} answered · {u} unclear · {m} missing</span>
           </div>
           <div className="flex items-center gap-4">
             <CoverageBar a={a} u={u} m={m} className="w-full lg:w-[150px] lg:shrink-0" />
             <ol className="m-0 hidden list-none gap-1 p-0 lg:flex">
-              {CHECKLIST.map((d) => {
-                const st = review.coverage.byDecision[d.id];
+              {tpl.decisions.map((d, k) => {
+                const st = review.coverage.byDecision[d.id] ?? "missing";
                 const t = TONE[st];
                 return (
-                  <li key={d.id} title={`${d.id}. ${d.name}: ${t.word}`} className={`flex h-[30px] w-[30px] items-center justify-center rounded-lg text-xs font-bold ${t.bg} ${t.fg}`}>
-                    {String(d.id).padStart(2, "0")}
+                  <li key={d.id} title={`${k + 1}. ${d.name}: ${t.word}`} className={`flex h-[30px] w-[30px] items-center justify-center rounded-lg text-xs font-bold ${t.bg} ${t.fg}`}>
+                    {String(k + 1).padStart(2, "0")}
                   </li>
                 );
               })}
@@ -518,7 +628,8 @@ function BriefRow({ item, selected, onClick }: { item: Item; selected: boolean; 
         <span className="flex items-center gap-2 text-right text-sm font-semibold lg:text-left">
           <span className={`hidden h-2 w-2 shrink-0 rounded-full lg:block ${t.bar}`} />
           {capitalise(itemValue(item))}
-          {item.edited && <span className="rounded-full bg-violet-soft px-1.5 py-px text-[10px] font-bold text-violet">edited</span>}
+          {item.edited && <span className="rounded-full bg-violet-soft px-1.5 py-px text-[10px] font-bold text-violet">confirmed by you</span>}
+          {item.excluded && <span className="rounded-full bg-ok-bg px-1.5 py-px text-[10px] font-bold text-ok">not now</span>}
           <Icon name="check" size={15} strokeWidth={2.4} className={`lg:hidden ${item.status === "confirmed" ? "text-ok" : "hidden"}`} />
         </span>
         <span className="hidden truncate text-[13px] text-muted italic lg:block">{item.receipts.map((r) => `“${r.quote}”`).join(" · ")}</span>
@@ -542,8 +653,9 @@ function Collapsible({ tone, n, preview, children, defaultOpen }: { tone: Tone; 
 }
 
 function BriefStep({ review, selected, onSelect, onEdit }: { review: Review; selected: Selected; onSelect: (s: Selected) => void; onEdit: (i: Item, v: string | null) => void }) {
-  const conf = review.items.filter((i) => i.status === "confirmed");
-  const unc = review.items.filter((i) => i.status === "unclear");
+  const conf = review.items.filter((i) => i.status === "confirmed" || i.edited);
+  const unc = review.items.filter((i) => i.status === "unclear" && !i.edited);
+  const tpl = TEMPLATES[review.template ?? "website"];
   // On wide screens the panel is always open: default to the first unclear item.
   const [wide, setWide] = useState(false);
   useEffect(() => {
@@ -570,17 +682,18 @@ function BriefStep({ review, selected, onSelect, onEdit }: { review: Review; sel
           <div className="flex min-w-0 flex-col gap-1">
             <h2 className="m-0 font-serif text-[21px] font-bold lg:text-2xl">Project brief — {review.title}</h2>
             <span className="text-[13px] leading-normal text-muted">
-              {client ? `${capitalise(client.value)}. ` : ""}{review.coverage.answered} of 10 decisions answered. Click a row to see why, or to edit it; edits are tagged.
+              {client ? `${capitalise(client.value)}. ` : ""}{tpl.name} · {review.coverage.answered} of {tpl.decisions.length} decisions answered{review.version > 1 ? ` · version ${review.version}` : ""}. Click a row to see why, or to edit it; edits are tagged.
             </span>
           </div>
           <div className="hidden shrink-0 gap-2 lg:flex">
+            <button type="button" onClick={() => window.print()} className={btnClass("ghost", "h-10")}><Icon name="file" size={17} strokeWidth={2} />Print / PDF</button>
             <button type="button" onClick={() => download(`plainsight-brief-${review.id}.md`, briefMarkdown(review))} className={btnClass("ghost", "h-10")}><Icon name="download" size={17} strokeWidth={2} />Download .md</button>
             <CopyBriefButton review={review} />
           </div>
         </header>
         <Collapsible tone="confirmed" n={conf.length} preview={conf.map((i) => capitalise(itemValue(i))).join(" · ")} defaultOpen>{block("confirmed", conf)}</Collapsible>
         <Collapsible tone="unclear" n={unc.length} preview={unc.map((i) => i.label).join(" · ")}>{block("unclear", unc)}</Collapsible>
-        <Collapsible tone="missing" n={review.gaps.length} preview={review.gaps.map((g) => CHECKLIST[g.decision - 1].short).join(" · ")}>
+        <Collapsible tone="missing" n={review.gaps.length} preview={review.gaps.map((g) => g.label).join(" · ")}>
           <div className="flex flex-col gap-2 pb-2 lg:pb-0">
             <h3 className="m-0 hidden text-[13px] font-bold tracking-[0.06em] text-miss lg:block">MISSING · {review.gaps.length}{review.mode === "rules" ? " · NOT CHECKED BY AI" : ""}</h3>
             <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
@@ -658,7 +771,38 @@ function QRow({ q, n, on, toggle }: { q: Question; n: number; on: boolean; toggl
   );
 }
 
-function QuestionsStep({ review }: { review: Review }) {
+function ReplyPanel({ review, onReply, loading, error }: { review: Review; onReply: (t: string) => void; loading: boolean; error: string | null }) {
+  const [answer, setAnswer] = useState("");
+  const isBakery = review.text.startsWith(SAMPLES.bakery.slice(0, 30));
+  return (
+    <section aria-label="Client replied" className="flex flex-col gap-2.5 rounded-2xl border border-line bg-white p-4 lg:p-[22px]">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="m-0 font-serif text-lg font-bold lg:text-xl">Client replied?</h2>
+        <span className="text-xs text-muted">Version {review.version ?? 1} → {(review.version ?? 1) + 1}</span>
+      </div>
+      <span className="text-[13px] leading-snug text-muted">Paste their answer. Plainsight checks the request and the reply together, quotes the reply too, and shows what is now answered.</span>
+      <textarea
+        aria-label="Client's reply"
+        value={answer}
+        onChange={(e) => setAnswer(e.target.value)}
+        maxLength={6000}
+        placeholder="e.g. Thanks! We need it live by 20 December. Budget is ₹25,000…"
+        className="h-32 w-full resize-y rounded-xl border-[1.5px] border-line-strong bg-paper px-3.5 py-3 text-[15px] leading-relaxed text-ink outline-none focus:border-violet"
+      />
+      {error && <p role="alert" className="m-0 rounded-[10px] bg-miss-bg px-3.5 py-2.5 text-sm font-medium text-miss">{error}</p>}
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" disabled={loading || answer.trim().length < 2} onClick={() => onReply(answer)} className={btnClass("primary", "h-11")}>
+          {loading ? "Updating…" : "Update brief"} {!loading && <Icon name="arrow" size={17} strokeWidth={2} />}
+        </button>
+        {isBakery && (review.version ?? 1) === 1 && (
+          <button type="button" onClick={() => setAnswer(SAMPLE_REPLY)} className={btnClass("ghost", "h-11")}>Use sample reply</button>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function QuestionsStep({ review, onReply, loading, error }: { review: Review; onReply: (t: string) => void; loading: boolean; error: string | null }) {
   const { sel, toggle, chosen } = useSelection(review);
   const { copied, copy } = useCopy();
   const [showLater, setShowLater] = useState(false);
@@ -667,7 +811,12 @@ function QuestionsStep({ review }: { review: Review }) {
   const num = (q: Question) => review.questions.indexOf(q) + 1;
   const msg = clientMessage(review, chosen);
   if (!review.questions.length)
-    return <p className="m-8 rounded-2xl border border-line bg-white p-6 text-base">Nothing to ask — every decision is answered. Copy the brief and quote with confidence.</p>;
+    return (
+      <div className="flex flex-col gap-4 p-4 lg:px-8 lg:py-7">
+        <p className="m-0 rounded-2xl border border-line bg-white p-6 text-base">Nothing to ask — every decision is answered{review.version > 1 ? " after the client's reply" : ""}. Copy the brief and quote with confidence.</p>
+        <Link href={stepHref("brief", review.id)} className={btnClass("primary", "h-11 self-start")}>Open the brief <Icon name="arrow" size={17} strokeWidth={2} /></Link>
+      </div>
+    );
   return (
     <div className="grid gap-6 p-4 lg:grid-cols-[minmax(0,1fr)_420px] lg:px-8 lg:pt-6 lg:pb-7">
       <section className="flex min-w-0 flex-col gap-2.5 lg:gap-3">
@@ -699,6 +848,7 @@ function QuestionsStep({ review }: { review: Review }) {
         </div>
         <Link href={stepHref("brief", review.id)} className="flex h-11 items-center justify-center gap-2 text-sm font-semibold no-underline"><Icon name="back" size={16} strokeWidth={2} />Back to brief</Link>
       </aside>
+      <div className="lg:col-span-2"><ReplyPanel review={review} onReply={onReply} loading={loading} error={error} /></div>
     </div>
   );
 }

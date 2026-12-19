@@ -48,3 +48,10 @@
 .sheet-in { animation: sheet-in 220ms ease-out; }
 .fade-in { animation: fade-in 180ms ease-out; }
 @media (prefers-reduced-motion: reduce) { .sheet-in, .fade-in { animation: none; } }
+
+/* Print / Save as PDF: just the brief. */
+@media print {
+  nav, aside, button, [role="radiogroup"], [aria-label="Mobile steps"], .no-print { display: none !important; }
+  body { background: #fff !important; }
+  article { border: 0 !important; box-shadow: none !important; }
+}

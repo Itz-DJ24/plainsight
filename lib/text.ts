@@ -10,7 +10,7 @@ export interface Sentence {
 /** Split text into sentences, keeping exact character offsets. */
 export function segment(text: string): Sentence[] {
   const out: Sentence[] = [];
-  const re = /[^.!?\n]+(?:[.!?]+|\n|$)/g;
+  const re = /[^.!?।॥\n]+(?:[.!?।॥]+|\n|$)/g;
   let m: RegExpExecArray | null;
   while ((m = re.exec(text)) !== null) {
     if (m[0].length === 0) {
@@ -172,4 +172,20 @@ export function maskPersonal(text: string): { text: string; count: number } {
     return `${a}${b}[name]`;
   });
   return { text: t, count };
+}
+
+/** Devanagari digits → ASCII digits (one character each, so offsets do not move). */
+export function asciiDigits(text: string): string {
+  return text.replace(/[०-९]/g, (d) => String(d.charCodeAt(0) - 0x0966));
+}
+
+const HINGLISH = /\b(hai|hain|chahiye|chahte|hum|hamari|hamara|hamare|aur|mein|kya|nahi|nahin|bhi|karna|karo|tak|jaldi|jayega|jaega|denge|rakhna|aap|abhi|baad|shayad|wala|wali|kaise|kitna|thoda)\b/gi;
+
+/** Which language the request is in: Hindi (Devanagari), Hinglish (Hindi in Roman letters) or English. */
+export function detectLang(text: string): "en" | "hinglish" | "hindi" {
+  const dev = (text.match(/[\u0900-\u097F]/g) ?? []).length;
+  const letters = (text.match(/\p{L}/gu) ?? []).length || 1;
+  if (dev / letters > 0.3) return "hindi";
+  const hits = new Set((text.match(HINGLISH) ?? []).map((w) => w.toLowerCase()));
+  return hits.size >= 3 ? "hinglish" : "en";
 }
