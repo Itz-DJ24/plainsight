@@ -380,13 +380,12 @@ function ReceiptLog({ review }: { review: Review }) {
   );
 }
 
-function ItemCard({ item, onClick, rules }: { item: Item; onClick: () => void; rules?: boolean }) {
-  void rules;
+function ItemCard({ item, onClick, pos }: { item: Item; onClick: () => void; pos?: number }) {
   const t = TONE[item.status];
   return (
     <li>
       <button type="button" onClick={onClick} className="flex w-full cursor-pointer flex-col gap-1 rounded-xl border border-line bg-white px-3.5 py-[11px] text-left text-ink hover:border-violet">
-        <Eyebrow>{item.label}{item.decision ? ` · ${String(item.decision).padStart(2, "0")}` : ""}</Eyebrow>
+        <Eyebrow>{item.label}{pos ? ` · ${String(pos).padStart(2, "0")}` : ""}</Eyebrow>
         <span className="text-base font-semibold">
           {capitalise(itemValue(item))}
           {item.edited && <span className="ml-2 rounded-full bg-violet-soft px-2 py-0.5 align-middle text-[11px] font-bold text-violet">confirmed by you</span>}
@@ -537,7 +536,7 @@ function ReviewStep({ review, onSelect, onTemplate }: { review: Review; onSelect
   const list = (tone: Tone) =>
     tone === "missing"
       ? review.gaps.map((g) => <GapCard key={g.id} gap={g} rules={rules} review={review} onClick={() => onSelect({ kind: "gap", gap: g })} />)
-      : (tone === "confirmed" ? conf : unc).map((i) => <ItemCard key={i.id} item={i} onClick={() => onSelect({ kind: "item", item: i })} />);
+      : (tone === "confirmed" ? conf : unc).map((i) => <ItemCard key={i.id} item={i} pos={i.decision ? tpl.decisions.findIndex((d) => d.id === i.decision) + 1 : 0} onClick={() => onSelect({ kind: "item", item: i })} />);
 
   return (
     <div className="flex flex-col gap-3 p-4 lg:gap-[18px] lg:px-8 lg:pt-6 lg:pb-7">
