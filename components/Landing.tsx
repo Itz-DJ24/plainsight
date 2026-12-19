@@ -16,18 +16,18 @@ import { Icon, Logo } from "./ui";
 const APP_SAMPLE = "We need an Android app for our gym where members can book classes and pay online. Login with phone OTP. Launch by 15 March. Budget ₹1.5 lakh.";
 
 const TEMPLATE_STYLE: Record<TemplateId, { grad: string; accent: string; dot: string; sample: string; icon: string }> = {
-  website: { grad: "from-[#3b2bb5] via-[#24195e] to-[#14101f]", accent: "#8b7bff", dot: "bg-[#8b7bff]", sample: SAMPLES.bakery, icon: "file" },
-  app: { grad: "from-[#1d5fb8] via-[#163a6b] to-[#14101f]", accent: "#6fb2ff", dot: "bg-[#6fb2ff]", sample: APP_SAMPLE, icon: "sliders" },
-  logo: { grad: "from-[#c8573a] via-[#6b2a26] to-[#14101f]", accent: "#ffb592", dot: "bg-[#ffb592]", sample: SAMPLES.logo, icon: "spark" },
-  ecommerce: { grad: "from-[#1f7a5c] via-[#173f36] to-[#14101f]", accent: "#6fd3a8", dot: "bg-[#6fd3a8]", sample: SAMPLES.store, icon: "check" },
+  website: { grad: "from-[#e9e4ff] via-[#f4f1fd] to-[#ffffff]", accent: "#5b47d6", dot: "bg-[#5b47d6]", sample: SAMPLES.bakery, icon: "file" },
+  app: { grad: "from-[#dcebff] via-[#eef5ff] to-[#ffffff]", accent: "#1d5fb8", dot: "bg-[#1d5fb8]", sample: APP_SAMPLE, icon: "sliders" },
+  logo: { grad: "from-[#ffe2d2] via-[#fff1e9] to-[#ffffff]", accent: "#b44a2f", dot: "bg-[#b44a2f]", sample: SAMPLES.logo, icon: "spark" },
+  ecommerce: { grad: "from-[#dcf1e7] via-[#eef8f3] to-[#ffffff]", accent: "#1f7a5c", dot: "bg-[#1f7a5c]", sample: SAMPLES.store, icon: "check" },
 };
 
 const TICKER = [...new Set(TEMPLATE_LIST.flatMap((t) => t.decisions.map((d) => d.short)))];
 
 const tone = {
-  confirmed: { label: "Confirmed", text: "text-[#7fe0b4]", bg: "bg-[#173d30]", bar: "bg-[#3fbf8a]", border: "border-[#2a5c48]" },
-  unclear: { label: "Unclear", text: "text-[#f3c96b]", bg: "bg-[#3d3016]", bar: "bg-[#e0a63a]", border: "border-[#5e4a22]" },
-  missing: { label: "Missing", text: "text-[#ff9c8f]", bg: "bg-[#41201f]", bar: "bg-[#e0645a]", border: "border-[#6a332f]" },
+  confirmed: { label: "Confirmed", text: "text-ok", bg: "bg-ok-bg", bar: "bg-ok-bar", border: "border-[#bcdccb]" },
+  unclear: { label: "Unclear", text: "text-warn", bg: "bg-warn-bg", bar: "bg-warn-bar", border: "border-[#ead39f]" },
+  missing: { label: "Missing", text: "text-miss", bg: "bg-miss-bg", bar: "bg-miss-bar", border: "border-[#e8bdb6]" },
 } as const;
 
 function useReview(text: string) {
@@ -130,16 +130,22 @@ export default function Landing() {
   const tplNow = TEMPLATES[shown?.template ?? "website"];
 
   return (
-    <div className="bg-night text-white">
+    <div className="ps-light bg-night text-white">
       <style>{`
         @keyframes ps-drift { 0%,100% { transform: translate(0,0) scale(1); } 50% { transform: translate(30px,-20px) scale(1.08); } }
         @keyframes ps-orbit { to { transform: rotate(360deg); } }
         @keyframes ps-marquee { to { transform: translateX(-50%); } }
         .ps-glow { animation: ps-drift 14s ease-in-out infinite; }
+        /* Light theme: the landing's colour tokens, re-pointed at the app's paper palette. */
+        .ps-light {
+          --color-night: #faf8f4; --color-night-2: #ffffff; --color-night-line: #e7e2ec;
+          --color-white: #241c38; --color-soft: #625b70; --color-lav: #5b47d6; --color-peach: #b44a2f;
+        }
+        .ps-light .bg-violet, .ps-light .bg-peach { --color-white: #ffffff; }
         .ps-paper {
           background-image:
-            url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .05 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"),
-            repeating-linear-gradient(to bottom, transparent 0 31px, rgba(255,255,255,.035) 31px 32px);
+            url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .14  0 0 0 0 .11  0 0 0 0 .22  0 0 0 .04 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"),
+            repeating-linear-gradient(to bottom, transparent 0 31px, rgba(36,28,56,.05) 31px 32px);
         }
         .ps-orbit { animation: ps-orbit 90s linear infinite; transform-origin: 50% 50%; }
         .ps-marquee { animation: ps-marquee 40s linear infinite; }
@@ -148,7 +154,7 @@ export default function Landing() {
         .ps-card { transition: transform .35s cubic-bezier(.2,.8,.2,1), box-shadow .35s, border-color .35s, opacity .35s, filter .35s; }
         .ps-card:hover, .ps-card:focus-visible { transform: translateY(-8px) scale(1.02); }
         .ps-types:hover .ps-card:not(:hover) { opacity: .55; filter: saturate(.7); }
-        .ps-card .ps-spot { opacity: 0; transition: opacity .3s; background: radial-gradient(420px circle at var(--x, 50%) var(--y, 30%), rgba(255,255,255,.18), transparent 45%); }
+        .ps-card .ps-spot { opacity: 0; transition: opacity .3s; background: radial-gradient(420px circle at var(--x, 50%) var(--y, 30%), color-mix(in srgb, var(--accent) 16%, transparent), transparent 45%); }
         .ps-card:hover .ps-spot { opacity: 1; }
         .ps-card .ps-scan { opacity: 0; }
         .ps-card:hover .ps-scan { opacity: 1; animation: ps-scan 1.6s ease-in-out infinite; }
@@ -174,7 +180,7 @@ export default function Landing() {
             {[["#try", "Try it"], ["#delivered", "What's new"], ["#types", "Project types"], ["#trust", "How it works"], ["#faq", "FAQ"]].map(([h, l]) => (
               <a key={h} href={h} className="hidden h-10 items-center rounded-lg px-3 text-[14px] font-medium text-soft no-underline hover:bg-white/5 hover:text-white lg:flex">{l}</a>
             ))}
-            <Link href="/app" className="ml-1 flex h-10 items-center gap-2 rounded-[10px] bg-peach px-4 text-[14px] font-bold text-night no-underline hover:bg-[#ffc4a8] hover:text-night">Start a review</Link>
+            <Link href="/app" className="ml-1 flex h-10 items-center gap-2 rounded-[10px] bg-peach px-4 text-[14px] font-bold text-night no-underline hover:bg-[#9c3f27] hover:text-night">Start a review</Link>
           </nav>
         </div>
       </header>
@@ -199,7 +205,7 @@ export default function Landing() {
                 Paste a vague client request. Plainsight shows what the client actually confirmed, what is still unclear, what is missing — and the questions to ask before you quote. When they reply, the brief updates.
               </p>
               <div className="flex flex-wrap gap-3">
-                <Link href="/app?demo=1" className="inline-flex h-[52px] items-center gap-2.5 rounded-lg bg-peach px-6 text-base font-bold text-night no-underline hover:bg-[#ffc4a8] hover:text-night">
+                <Link href="/app?demo=1" className="inline-flex h-[52px] items-center gap-2.5 rounded-lg bg-peach px-6 text-base font-bold text-night no-underline hover:bg-[#9c3f27] hover:text-night">
                   See it in 60 seconds <Icon name="arrow" strokeWidth={2.2} />
                 </Link>
                 <button type="button" onClick={goTry} className="inline-flex h-[52px] cursor-pointer items-center gap-2 rounded-lg border border-white/25 bg-transparent px-6 text-base font-semibold text-white hover:border-white/50">
@@ -211,7 +217,7 @@ export default function Landing() {
 
             {/* The sample request, marked up the way a careful freelancer would — by the real engine, in the browser */}
             <figure className="m-0 lg:rotate-[0.6deg]">
-              <div className="relative rounded-[4px] bg-[#f6f1e6] px-6 pt-5 pb-6 text-ink shadow-[0_1px_0_rgba(0,0,0,0.25),0_24px_50px_-18px_rgba(0,0,0,0.7)]">
+              <div className="relative rounded-[4px] bg-[#f6f1e6] px-6 pt-5 pb-6 text-ink border border-[#e8dfcd] shadow-[0_1px_0_rgba(36,28,56,0.08),0_24px_50px_-22px_rgba(36,28,56,0.35)]">
                 <span aria-hidden="true" className="absolute top-0 bottom-0 left-[34px] w-px bg-[#e7a7a0]" />
                 <figcaption className="mb-3 flex items-baseline justify-between gap-3 pl-5 font-mono text-[11.5px] tracking-[0.06em] text-[#7a7184] uppercase">
                   <span>Client message</span>
@@ -263,7 +269,7 @@ export default function Landing() {
                 <label htmlFor="play" className="sr-only">Client request</label>
                 <textarea id="play" value={text} onChange={(e) => setText(e.target.value)} maxLength={6000} rows={8} placeholder="Paste a client's message…" className="w-full resize-y rounded-xl border border-white/15 bg-night px-4 py-3.5 text-[16px] leading-relaxed text-white outline-none placeholder:text-soft/60 focus:border-lav" />
                 {v2 && (
-                  <div className="rounded-xl border border-peach/30 bg-peach/10 px-4 py-3 text-[14px] leading-relaxed text-[#ffe2d2]">
+                  <div className="rounded-xl border border-peach/30 bg-peach/10 px-4 py-3 text-[14px] leading-relaxed text-peach-ink">
                     <span className="mb-1 block text-xs font-bold tracking-[0.1em] text-peach">CLIENT&apos;S REPLY</span>
                     {SAMPLE_REPLY}
                   </div>
@@ -319,7 +325,7 @@ export default function Landing() {
                     <div className="flex flex-col gap-2">
                       <span className="text-xs font-bold tracking-[0.1em] text-lav">TOP QUESTIONS · PRIORITY = IMPACT × UNCERTAINTY</span>
                       {shown.questions.length === 0 ? (
-                        <span className="text-[14px] text-[#7fe0b4]">Nothing left to ask — every decision is answered.</span>
+                        <span className="text-[14px] text-ok">Nothing left to ask — every decision is answered.</span>
                       ) : (
                         shown.questions.slice(0, 3).map((q, n) => (
                           <span key={q.id} className="flex items-start gap-2.5 text-[14px] leading-snug">
@@ -342,9 +348,9 @@ export default function Landing() {
             <SectionHead id="delivered-title" kicker="NEW IN THE FINAL BUILD" title="The brief keeps working after the first message." sub="Three improvements, each one you can run here in a click." />
             <div className="grid gap-4 md:grid-cols-3">
               {[
-                { n: "01", t: "Client answer loop", d: "Paste the client's reply and get version 2. Quotes from the reply are tagged, a clearer answer settles an unclear one, and “can wait for phase 2” becomes Not in this version. The sample goes from 3 to 10 of 10.", cta: "Run the answer loop", go: runAnswerLoop, c: "#ffb592" },
-                { n: "02", t: "Project-type templates", d: "Website, mobile app, logo & branding and online store — each with its own decisions and questions. Detected automatically; switching re-scores instantly, with no new request.", cta: "Switch the sample to an app", go: () => load(SAMPLES.bakery, "app"), c: "#6fb2ff" },
-                { n: "03", t: "Hindi and Hinglish", d: "“Shayad baad mein” stays Unclear, “agle hafte tak” has no date, Devanagari digits are read. The Hinglish sample gets exactly the same labels as the English one.", cta: "Load the Hinglish sample", go: () => load(SAMPLES.hinglish), c: "#6fd3a8" },
+                { n: "01", t: "Client answer loop", d: "Paste the client's reply and get version 2. Quotes from the reply are tagged, a clearer answer settles an unclear one, and “can wait for phase 2” becomes Not in this version. The sample goes from 3 to 10 of 10.", cta: "Run the answer loop", go: runAnswerLoop, c: "#b44a2f" },
+                { n: "02", t: "Project-type templates", d: "Website, mobile app, logo & branding and online store — each with its own decisions and questions. Detected automatically; switching re-scores instantly, with no new request.", cta: "Switch the sample to an app", go: () => load(SAMPLES.bakery, "app"), c: "#1d5fb8" },
+                { n: "03", t: "Hindi and Hinglish", d: "“Shayad baad mein” stays Unclear, “agle hafte tak” has no date, Devanagari digits are read. The Hinglish sample gets exactly the same labels as the English one.", cta: "Load the Hinglish sample", go: () => load(SAMPLES.hinglish), c: "#1f7a5c" },
               ].map((x) => (
                 <article key={x.n} className="flex flex-col gap-3 rounded-[10px] border border-white/10 border-t-2 bg-night-2 p-6" style={{ borderTopColor: x.c }}>
                   <span className="font-serif text-[40px] leading-none font-bold text-white/25">{x.n}</span>
@@ -461,7 +467,7 @@ export default function Landing() {
             <h2 id="cta-title" className="m-0 max-w-[780px] font-serif text-[32px] leading-tight font-bold text-balance sm:text-[48px]">Paste your next request before you send a quote.</h2>
             <p className="m-0 text-[17px] text-soft">No sign-up. Works on laptop and phone.</p>
             <div className="flex flex-wrap justify-center gap-3">
-              <Link href="/app" className="inline-flex h-[52px] items-center gap-2.5 rounded-xl bg-peach px-6 text-base font-bold text-night no-underline hover:bg-[#ffc4a8] hover:text-night">Start a review <Icon name="arrow" strokeWidth={2.2} /></Link>
+              <Link href="/app" className="inline-flex h-[52px] items-center gap-2.5 rounded-xl bg-peach px-6 text-base font-bold text-night no-underline hover:bg-[#9c3f27] hover:text-night">Start a review <Icon name="arrow" strokeWidth={2.2} /></Link>
               <Link href="/app?demo=1" className="inline-flex h-[52px] items-center rounded-xl border border-white/20 px-6 text-base font-semibold text-white no-underline hover:bg-white/5 hover:text-white">Watch the demo</Link>
             </div>
           </div>
@@ -521,10 +527,10 @@ function TypeCard({ t, i, active, onPick }: { t: (typeof TEMPLATE_LIST)[number];
       aria-pressed={active}
       aria-label={`${t.name}: ${t.decisions.length} decisions. Load a sample into the playground.`}
       style={{ ["--accent" as string]: st.accent }}
-      className={`ps-card group relative flex min-h-[320px] cursor-pointer flex-col justify-between overflow-hidden rounded-[20px] border bg-gradient-to-b ${st.grad} p-5 text-left text-white hover:border-[var(--accent)] hover:shadow-[0_24px_60px_-12px_var(--accent)] sm:min-h-[380px] ${active ? "border-[var(--accent)] shadow-[0_0_0_1px_var(--accent),0_18px_50px_-14px_var(--accent)]" : "border-white/10"}`}
+      className={`ps-card group relative flex min-h-[320px] cursor-pointer flex-col justify-between overflow-hidden rounded-[20px] border bg-gradient-to-b ${st.grad} p-5 text-left text-white hover:border-[var(--accent)] hover:shadow-[0_24px_50px_-20px_var(--accent)] sm:min-h-[380px] ${active ? "border-[var(--accent)] shadow-[0_0_0_1px_var(--accent),0_18px_50px_-14px_var(--accent)]" : "border-white/10"}`}
     >
       <span aria-hidden="true" className="ps-spot pointer-events-none absolute inset-0" />
-      <span aria-hidden="true" className="ps-scan pointer-events-none absolute inset-x-0 top-0 h-1/4 bg-gradient-to-b from-transparent via-white/10 to-transparent" />
+      <span aria-hidden="true" className="ps-scan pointer-events-none absolute inset-x-0 top-0 h-1/4" style={{ background: "linear-gradient(to bottom, transparent, color-mix(in srgb, var(--accent) 12%, transparent), transparent)" }} />
       <span className="relative flex items-center justify-between text-xs font-bold text-white/60">
         <span className="flex items-center gap-2">
           0{i + 1}
@@ -538,7 +544,7 @@ function TypeCard({ t, i, active, onPick }: { t: (typeof TEMPLATE_LIST)[number];
         <span className="ps-preview text-[13px] leading-snug text-white/70">{t.decisions.slice(1, 6).map((d) => d.short).join(" · ")}…</span>
         <span className="ps-list flex flex-wrap gap-1.5 overflow-hidden">
           {t.decisions.map((d, k) => (
-            <span key={d.id} className="ps-tick inline-flex items-center gap-1 rounded-md border border-white/20 bg-black/25 px-1.5 py-0.5 text-[11px] font-semibold text-white/90" style={{ animationDelay: `${k * 45}ms` }}>
+            <span key={d.id} className="ps-tick inline-flex items-center gap-1 rounded-md border border-white/20 bg-paper/80 px-1.5 py-0.5 text-[11px] font-semibold text-white/90" style={{ animationDelay: `${k * 45}ms` }}>
               <Icon name="check" size={11} strokeWidth={2.6} className="text-[var(--accent)]" />{d.short}
             </span>
           ))}

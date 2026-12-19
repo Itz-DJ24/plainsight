@@ -7,7 +7,7 @@ export const metadata: Metadata = {
     "Paste a vague project request. Plainsight shows what the client confirmed, what is unclear, what is missing, and the questions to ask before you quote.",
   icons: { icon: "/icon.svg" },
 };
-export const viewport: Viewport = { themeColor: "#14101F", width: "device-width", initialScale: 1 };
+export const viewport: Viewport = { themeColor: "#FAF8F4", width: "device-width", initialScale: 1 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
