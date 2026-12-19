@@ -1,0 +1,86 @@
+// Voice notes and screenshots → text. The text goes into the request box for the user to check;
+// every quote in the review then comes from that text, never from the AI's reading of the file.
+import { AiError } from "./ai";
+
+export const AUDIO = ["audio/ogg", "audio/opus", "audio/mpeg", "audio/mp4", "audio/x-m4a", "audio/aac", "audio/wav", "audio/webm"] as const;
+export const IMAGE = ["image/png", "image/jpeg", "image/webp"] as const;
+export const MAX_BYTES = 3_000_000; // Vercel functions accept ~4.5 MB bodies; base64 adds a third.
+
+export const TRANSCRIBE_PROMPT = `This file is a message from a client to a freelancer: a voice note, or a screenshot of a chat or email.
+Write out exactly what it says, word for word, in the language used. Keep Hinglish in Latin script as spoken; keep Hindi in Devanagari.
+Do not summarise, translate, correct, or add anything. For a screenshot with several messages, write each message on its own line, in order, without names or times.
+If a word cannot be made out, write [unclear]. If there is no message, return nothing. Return only the text.`;
+
+const TIMEOUT = 30000;
+
+async function timed(fn: (s: AbortSignal) => Promise<Response>): Promise<Response> {
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), TIMEOUT);
+  try {
+    return await fn(ctl.signal);
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+export async function geminiTranscribe(data: string, mime: string, key: string, model: string): Promise<string> {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+  const res = await timed((signal) =>
+    fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+      body: JSON.stringify({ contents: [{ role: "user", parts: [{ inline_data: { mime_type: mime, data } }, { text: TRANSCRIBE_PROMPT }] }] }),
+      signal,
+    }),
+  );
+  if (!res.ok) throw new AiError("Gemini", res.status);
+  const j = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
+  return (j.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? "").join("").trim();
+}
+
+/** Claude reads images (not audio). */
+export async function claudeTranscribe(data: string, mime: string, key: string, model: string): Promise<string> {
+  const res = await timed((signal) =>
+    fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
+      body: JSON.stringify({
+        model,
+        max_tokens: 2048,
+        messages: [{ role: "user", content: [{ type: "image", source: { type: "base64", media_type: mime, data } }, { type: "text", text: TRANSCRIBE_PROMPT }] }],
+      }),
+      signal,
+    }),
+  );
+  if (!res.ok) throw new AiError("Claude", res.status);
+  const j = (await res.json()) as { content?: { type: string; text?: string }[] };
+  return (j.content ?? []).filter((c) => c.type === "text").map((c) => c.text ?? "").join("").trim();
+}
+
+export function transcriberFromEnv(env: Record<string, string | undefined> = process.env) {
+  const gKey = env.GEMINI_API_KEY;
+  const cKey = env.ANTHROPIC_API_KEY;
+  const g = env.MODEL_PRIMARY || "gemini-3.8-flash";
+  const c = env.MODEL_CLAUDE || "claude-haiku-5-5";
+  if (!gKey && !cKey) return null;
+  return async (data: string, mime: string): Promise<{ text: string; model: string }> => {
+    const why: string[] = [];
+    const isImage = mime.startsWith("image/");
+    if (gKey) {
+      try {
+        return { text: await geminiTranscribe(data, mime, gKey, g), model: g };
+      } catch (e) {
+        why.push(`Gemini ${e instanceof AiError ? e.reason : "could not be reached"}`);
+      }
+    }
+    if (cKey && isImage) {
+      try {
+        return { text: await claudeTranscribe(data, mime, cKey, c), model: c };
+      } catch (e) {
+        why.push(`Claude ${e instanceof AiError ? e.reason : "could not be reached"}`);
+      }
+    }
+    if (!isImage && !gKey) why.push("voice notes need a Gemini key on the server");
+    throw new Error(why.join("; "));
+  };
+}

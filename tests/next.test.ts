@@ -195,3 +195,22 @@ describe("sign-off link", async () => {
     expect(readSignPack("#%7Bbroken")).toBeNull();
   });
 });
+
+describe("voice notes and screenshots", async () => {
+  const { transcriberFromEnv } = await import("@/lib/transcribe");
+  const { vi } = await import("vitest");
+  it("Gemini reads audio; Claude is the backup for images only; no key means null", async () => {
+    expect(transcriberFromEnv({})).toBeNull();
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url.includes("googleapis")) return new Response("busy", { status: 503 });
+      return new Response(JSON.stringify({ content: [{ type: "text", text: "Need a logo by Friday" }] }), { status: 200 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const t = transcriberFromEnv({ GEMINI_API_KEY: "g", ANTHROPIC_API_KEY: "c" })!;
+    expect(await t("aGVsbG8gd29ybGQh", "image/jpeg")).toEqual({ text: "Need a logo by Friday", model: "claude-haiku-5-5" });
+    await expect(t("aGVsbG8gd29ybGQh", "audio/ogg")).rejects.toThrow(/Gemini temporarily overloaded/);
+    const onlyClaude = transcriberFromEnv({ ANTHROPIC_API_KEY: "c" })!;
+    await expect(onlyClaude("aGVsbG8gd29ybGQh", "audio/ogg")).rejects.toThrow(/need a Gemini key/);
+    vi.unstubAllGlobals();
+  });
+});

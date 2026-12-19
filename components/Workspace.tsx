@@ -14,6 +14,7 @@ import { WhyContent, WhyOverlay, type Selected } from "./WhyPanel";
 import { QuotePanel, ScopePanel, ShareRow } from "./Extras";
 
 import { SAMPLES, SAMPLE_REPLY } from "@/lib/samples";
+import { MediaImport } from "./MediaImport";
 export { SAMPLES, SAMPLE_REPLY };
 
 const PIPE: [string, "AI" | "You" | "Code", string][] = [
@@ -310,6 +311,7 @@ function MobileBottom({ step, review, loading, text, onRun }: { step: Step; revi
 
 function PasteStep({ text, setText, settings, loading, error, onRun }: { text: string; setText: (s: string) => void; settings: Settings; loading: boolean; error: string | null; onRun: () => void }) {
   const words = wordCount(text);
+  const [fromFile, setFromFile] = useState<string | null>(null);
   const [firstVisit, setFirstVisit] = useState(false);
   useEffect(() => setFirstVisit(getReviews().length === 0), []);
   const sampleBtn = (label: string, value: string) => {
@@ -364,6 +366,13 @@ function PasteStep({ text, setText, settings, loading, error, onRun }: { text: s
             <span>{words} words</span>
             <button type="button" onClick={() => setText("")} className="h-11 cursor-pointer border-0 bg-transparent px-1 text-sm font-semibold text-violet lg:hidden">Clear</button>
           </div>
+          <MediaImport onText={(t, from) => { setText(text.trim() ? `${text.trim()}\n\n${t}` : t); setFromFile(from); }} />
+          {fromFile && (
+            <p className="m-0 flex items-start gap-2 rounded-[10px] bg-warn-bg px-3.5 py-2.5 text-[13px] text-warn">
+              <Icon name="info" size={16} className="mt-px shrink-0" />
+              <span>Text from <strong>{fromFile}</strong> was written out by AI. Check it against the original before you review: every quote will come from this text.</span>
+            </p>
+          )}
           <div className="flex flex-col gap-2 lg:hidden">
             <span className="text-[13px] font-semibold text-muted">Or try a sample</span>
             <div className="flex flex-wrap gap-2">{sampleBtn("Bakery website", SAMPLES.bakery)}{sampleBtn("Hinglish", SAMPLES.hinglish)}{sampleBtn("Logo", SAMPLES.logo)}{sampleBtn("Online store", SAMPLES.store)}{sampleBtn("One line", SAMPLES.oneline)}</div>
