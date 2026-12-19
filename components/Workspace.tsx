@@ -110,6 +110,20 @@ export default function Workspace() {
     [router, settings],
   );
 
+  // Browser extension: /app#text=… pre-fills the box. The text rides in the hash, so it never reaches a server log.
+  // Nothing runs until the user presses the button.
+  useEffect(() => {
+    if (!hydrated) return;
+    const h = window.location.hash;
+    if (!h.startsWith("#text=")) return;
+    try {
+      setText(decodeURIComponent(h.slice(6)).slice(0, 6000));
+    } catch {
+      /* malformed link: leave the box empty */
+    }
+    window.history.replaceState(null, "", "/app");
+  }, [hydrated]);
+
   // "See a sample review" runs the bakery sample straight away.
   useEffect(() => {
     if (hydrated && sample && SAMPLES[sample] && !loading) {

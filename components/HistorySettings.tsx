@@ -151,6 +151,16 @@ export default function HistorySettings() {
         </section>
         <div className="lg:col-span-2"><TemplateEditor /></div>
         <div className="lg:col-span-2"><LearnedPanel /></div>
+        <section id="extension" className="flex scroll-mt-6 flex-col gap-2.5 rounded-2xl border border-line bg-white p-5 lg:col-span-2 lg:p-6">
+          <h2 className="m-0 font-serif text-xl font-bold">Browser extension</h2>
+          <span className="text-[13px] text-muted">Select a client&rsquo;s message on any page (Gmail, WhatsApp Web, Upwork), right-click and choose <strong>Check with Plainsight</strong>. The text opens here, ready to review. It only gets text you select; it cannot read pages.</span>
+          <ol className="m-0 pl-5 text-sm leading-relaxed">
+            <li>Download the zip and unzip it.</li>
+            <li>Open <code>chrome://extensions</code> and turn on <strong>Developer mode</strong>.</li>
+            <li>Click <strong>Load unpacked</strong> and choose the unzipped folder. Works in Chrome, Edge and Brave.</li>
+          </ol>
+          <a href="/plainsight-extension.zip" download className={btnClass("ghost", "h-10 w-fit")}>Download extension (.zip, 10 KB)</a>
+        </section>
       </div>
     </AppShell>
   );

@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "Plainsight — check a client request",
+  "short_name": "Plainsight",
+  "version": "1.0.0",
+  "description": "Select a client's message on any page (Gmail, WhatsApp Web, Upwork…), right-click and check it with Plainsight.",
+  "permissions": ["contextMenus"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_title": "Open Plainsight" },
+  "icons": { "16": "icon16.png", "48": "icon48.png", "128": "icon128.png" }
+}
