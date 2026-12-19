@@ -57,6 +57,9 @@ export async function claudeTranscribe(data: string, mime: string, key: string, 
   return (j.content ?? []).filter((c) => c.type === "text").map((c) => c.text ?? "").join("").trim();
 }
 
+const reasonOf = (e: unknown) =>
+  e instanceof AiError ? e.reason : /abort|timeout/i.test(`${(e as Error)?.name} ${(e as Error)?.message}`) ? "too slow (over 30 seconds)" : "could not be reached";
+
 export function transcriberFromEnv(env: Record<string, string | undefined> = process.env) {
   const gKey = env.GEMINI_API_KEY;
   const cKey = env.ANTHROPIC_API_KEY;
@@ -70,14 +73,14 @@ export function transcriberFromEnv(env: Record<string, string | undefined> = pro
       try {
         return { text: await geminiTranscribe(data, mime, gKey, g), model: g };
       } catch (e) {
-        why.push(`Gemini ${e instanceof AiError ? e.reason : "could not be reached"}`);
+        why.push(`Gemini ${reasonOf(e)}`);
       }
     }
     if (cKey && isImage) {
       try {
         return { text: await claudeTranscribe(data, mime, cKey, c), model: c };
       } catch (e) {
-        why.push(`Claude ${e instanceof AiError ? e.reason : "could not be reached"}`);
+        why.push(`Claude ${reasonOf(e)}`);
       }
     }
     if (!isImage && !gKey) why.push("voice notes need a Gemini key on the server");
