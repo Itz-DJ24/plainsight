@@ -66,3 +66,15 @@ export function saveSelection(id: string, ids: string[]) {
   all[id] = ids;
   write(SELECTION, all);
 }
+
+const RATES = "plainsight.rates.v1";
+export function getRates<T extends object>(fallback: T): T {
+  const r = read<Partial<T>>(RATES, {});
+  const out = { ...fallback };
+  for (const k of Object.keys(fallback) as (keyof T)[]) {
+    const v = r[k];
+    if (typeof v === "number" && Number.isFinite(v) && v >= 0) out[k] = v as T[keyof T];
+  }
+  return out;
+}
+export const saveRates = (r: object) => write(RATES, r);

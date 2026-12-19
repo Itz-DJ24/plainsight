@@ -1,0 +1,94 @@
+import { describe, expect, it } from "vitest";
+import { reply, review } from "@/lib/pipeline";
+import { DEFAULT_RATES, buildQuote, parseMoney, parseMonths } from "@/lib/quote";
+import { answerLink, answersText, compareScope, readAnswerPack } from "@/lib/scope";
+
+const BAKERY =
+  "Hi! We run a small bakery in Pune. We need a modern website quickly — a home page, a menu page and a contact form. Maybe online orders later. We'll send you our logo. Keep it simple, and can it be done by next week? Budget is flexible.";
+const REPLY =
+  "Thanks! Done means the site is live with all pages working, and 2 rounds of changes are included. We'll send the menu text, prices and photos by Friday. Online orders can wait for phase 2. We need it live by 20 December. Our budget is ₹25,000. We don't have hosting or a domain, please arrange them. Support for 3 months after launch would be great. We like the look of theobroma.in.";
+
+describe("conflicting answers", () => {
+  it("a reply that changes a confirmed date is used and flagged", async () => {
+    const v1 = await review("We need a website by 15 December. Budget is ₹20,000.", { mask: true });
+    expect(v1.items.find((i) => i.decision === 6)?.value).toBe("15 December");
+    const v2 = await reply(v1, "Sorry, make it 20 December. Budget is ₹25,000 now.", { mask: true });
+    expect(v2.items.find((i) => i.decision === 6)?.value).toBe("20 December");
+    expect(v2.items.find((i) => i.decision === 7)?.value).toBe("₹25,000");
+    expect(v2.conflicts?.map((c) => c.decision).sort()).toEqual([6, 7]);
+  });
+  it("no conflict when the reply only settles an unclear value", async () => {
+    const v1 = await review(BAKERY, { mask: true });
+    const v2 = await reply(v1, REPLY, { mask: true });
+    expect(v2.conflicts ?? []).toHaveLength(0);
+  });
+  it("a price mentioned after the budget is not taken as the budget", async () => {
+    const r = await review("Budget is ₹30,000. Our cakes cost ₹500 each.", { mask: true });
+    expect(r.items.find((i) => i.decision === 7)?.value).toBe("₹30,000");
+  });
+});
+
+describe("quote helper", () => {
+  it("parses money and durations", () => {
+    expect(parseMoney("₹25,000")).toBe(25000);
+    expect(parseMoney("1.5 lakh")).toBe(150000);
+    expect(parseMoney("60k")).toBe(60000);
+    expect(parseMonths("3 months")).toBe(3);
+    expect(parseMonths("1 year")).toBe(12);
+  });
+  it("prices only confirmed items and compares with the budget", async () => {
+    const v2 = await reply(await review(BAKERY, { mask: true }), REPLY, { mask: true });
+    const q = buildQuote(v2, DEFAULT_RATES);
+    const labels = q.lines.map((l) => l.label);
+    expect(labels.some((l) => /^Pages/.test(l))).toBe(true);
+    expect(q.lines.find((l) => /^Pages/.test(l.label))?.qty).toBe(2);
+    expect(labels).toContain("Contact form");
+    expect(labels.some((l) => /online orders/i.test(l))).toBe(false); // excluded
+    expect(labels).toContain("Hosting & domain setup");
+    expect(q.lines.find((l) => /Support/.test(l.label))?.qty).toBe(3);
+    expect(q.notIncluded[0]).toMatch(/Online orders/);
+    expect(q.total).toBe(q.lines.reduce((s, l) => s + l.amount, 0));
+    expect(q.budget).toBe(25000);
+    expect(q.diff).toBe(25000 - q.total);
+  });
+  it("v1 keeps unclear items as assumptions and gaps as to-confirm", async () => {
+    const q = buildQuote(await review(BAKERY, { mask: true }), DEFAULT_RATES);
+    expect(q.budget).toBeNull();
+    expect(q.assumptions.length).toBeGreaterThan(0);
+    expect(q.toConfirm.length).toBe(4);
+  });
+});
+
+describe("scope tracker", () => {
+  it("finds new and changed requests after sign-off", async () => {
+    const signed = await reply(await review(BAKERY, { mask: true }), REPLY, { mask: true });
+    const next = await review("Can we also add a blog page and online orders? And we need it by 10 December now. The contact form is fine.", { mask: true, template: "website" });
+    const rows = compareScope(signed, next);
+    const find = (re: RegExp) => rows.find((r) => re.test(r.value));
+    expect(find(/blog/i)?.kind).toBe("new");
+    expect(find(/online orders/i)?.kind).toBe("new");
+    expect(find(/10 December/)?.kind).toBe("changed");
+    expect(find(/10 December/)?.was).toBe("20 December");
+    expect(find(/contact form/i)?.kind).toBe("covered");
+  });
+});
+
+describe("client answer link", () => {
+  it("round-trips questions through the link and turns answers into a reply", async () => {
+    const pack = { t: "Website for small bakery in Pune", l: "en" as const, q: [{ s: "Deadline", x: "What exact date do you need it live by?" }, { s: "Budget", x: "Could you share a budget range?" }, { s: "Support", x: "Will you need support?" }] };
+    const url = answerLink("https://x.test", pack);
+    const back = readAnswerPack(new URL(url).hash);
+    expect(back).toEqual(pack);
+    const text = answersText(pack, ["20 December", "₹25,000", ""]);
+    expect(text).toBe("Deadline: 20 December.\nBudget: ₹25,000.");
+    const v1 = await review(BAKERY, { mask: true });
+    const v2 = await reply(v1, text, { mask: true });
+    expect(v2.coverage.byDecision[6]).toBe("confirmed");
+    expect(v2.coverage.byDecision[7]).toBe("confirmed");
+  });
+  it("rejects broken links", () => {
+    expect(readAnswerPack("")).toBeNull();
+    expect(readAnswerPack("#%7Bbroken")).toBeNull();
+    expect(readAnswerPack("#" + encodeURIComponent(JSON.stringify({ t: "x", q: [] })))).toBeNull();
+  });
+});

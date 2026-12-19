@@ -208,17 +208,27 @@ export function rulesExtract(text: string): Proposal[] {
   const dDate = [...findAll(DEADLINE_DATE, text)];
   const dRel = [...findAll(DEADLINE_RELATIVE, text)];
   const dGen = [...findAll(DEADLINE_GENERIC, text)];
-  const dl = dDate[0] ?? dRel[0] ?? dGen[0];
-  if (dl) {
+  // Every calendar date is proposed: the engine keeps the latest and flags a change.
+  const dls = dDate.length ? dDate.slice(0, 3) : [dRel[0] ?? dGen[0]].filter(Boolean);
+  for (const dl of dls) {
     const value = dl.quote.replace(/^(by|before|on|until|till|within|in)\s+/i, "");
     propose(out, 6, "Deadline", value, dl.quote);
   }
 
   // 7 Budget
-  const amount = [...findAll(BUDGET_AMOUNT, text)][0];
-  if (amount) {
-    const v = (MONEY.exec(amount.quote) ?? [amount.quote])[0];
-    propose(out, 7, "Budget", v, amount.quote);
+  const amounts = [...findAll(BUDGET_AMOUNT, text)];
+  // Amounts that say "budget/pay/cost" are budgets; a bare price only counts if it is the only amount.
+  // A unit price ("₹500 each") is never the budget.
+  const unit = (a: { quote: string; start: number }) => /^\s*(?:each|per|a piece|\/-?\s*(?:kg|piece|item))\b/i.test(text.slice(a.start + a.quote.length, a.start + a.quote.length + 12));
+  const real = amounts.filter((a) => !unit(a));
+  const named = real.filter((a) => /\bbudget\b/i.test(a.quote));
+  const paid = real.filter((a) => /\b(pay|cost|spend)\b/i.test(a.quote));
+  const picked = (named.length ? named : paid.length ? paid : real).slice(0, named.length || paid.length ? 3 : 1);
+  if (picked.length) {
+    for (const amount of picked) {
+      const v = (MONEY.exec(amount.quote) ?? [amount.quote])[0];
+      propose(out, 7, "Budget", v, amount.quote);
+    }
   } else {
     const vb = [...findAll(BUDGET_VAGUE, text)][0];
     if (vb) {
@@ -239,7 +249,8 @@ export function rulesExtract(text: string): Proposal[] {
   // 9 Done & revisions
   for (const h of findAll(REVISIONS, text)) {
     const c = clauseAt(text, h.start);
-    propose(out, 9, "Revisions", h.value, NUMBER.test(h.value) ? h.quote : c.text, !NUMBER.test(h.value));
+    const numbered = NUMBER.test(h.value) || /\b\d+\s+(?:rounds?|concepts?)\b/i.test(c.text);
+    propose(out, 9, "Revisions", h.value, NUMBER.test(h.value) ? h.quote : c.text, !numbered);
     break;
   }
 

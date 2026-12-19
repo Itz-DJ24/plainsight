@@ -95,6 +95,17 @@ export interface Review {
   parentId?: string;
   replyFrom?: number; // offset in `text` where the client's reply starts
   replies?: string[];
+  conflicts?: Conflict[]; // an answer that changed an earlier confirmed value
+  signedAt?: string; // the freelancer marked this brief as agreed (scope tracking starts here)
+}
+
+export interface Conflict {
+  decision: DecisionId;
+  label: string;
+  before: string;
+  after: string;
+  beforeQuote: string;
+  afterQuote: string;
 }
 
 /** What the extractor (rules or AI) proposes before the Receipt Check. */

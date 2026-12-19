@@ -1,6 +1,6 @@
 // The rule engine: Receipt Check → Label → Coverage → Questions. Code decides; the AI only proposes.
 import type {
-  Coverage, DecisionId, DroppedProposal, Gap, Item, Lang, Mode, Proposal, Question, Receipt, Review, Status, TemplateId,
+  Conflict, Coverage, DecisionId, DroppedProposal, Gap, Item, Lang, Mode, Proposal, Question, Receipt, Review, Status, TemplateId,
 } from "./types";
 import { CATEGORY_ORDER, IMPACT, UNCERTAINTY } from "./checklist";
 import { capitalise, isCopiedFrom, normalise, receiptCheck, segment, wordCount } from "./text";
@@ -129,12 +129,18 @@ export function runEngine(input: EngineInput): Review {
     first.reasons = [...new Set(design.flatMap((d) => d.reasons))];
     for (const d of rest) items.splice(items.indexOf(d), 1);
   }
-  // Single-valued decisions keep the most specific item.
+  // Single-valued decisions keep one item: the latest confirmed one. A different earlier confirmed value is a conflict.
+  const conflicts: Conflict[] = [];
   for (const d of [6, 7] as DecisionId[]) {
     const its = items.filter((i) => i.decision === d);
     if (its.length > 1) {
-      const conf = its.filter((i) => i.status === "confirmed");
-      const keep = conf.length ? conf.reduce((a, b) => ((b.receipts[0]?.start ?? 0) > (a.receipts[0]?.start ?? 0) ? b : a)) : its[its.length - 1];
+      const conf = its.filter((i) => i.status === "confirmed").sort((a, b) => (a.receipts[0]?.start ?? 0) - (b.receipts[0]?.start ?? 0));
+      const keep = conf.length ? conf[conf.length - 1] : its[its.length - 1];
+      for (const old of conf) {
+        if (old === keep || key(old.value) === key(keep.value)) continue;
+        conflicts.push({ decision: d, label: keep.label, before: old.value, after: keep.value, beforeQuote: old.receipts[0]?.quote ?? old.value, afterQuote: keep.receipts[0]?.quote ?? keep.value });
+        keep.reasons = [...keep.reasons, `Changed: earlier the client said “${old.receipts[0]?.quote ?? old.value}”. The latest answer is used — check with the client if unsure.`];
+      }
       for (const i of its) if (i !== keep) items.splice(items.indexOf(i), 1);
     }
   }
@@ -173,6 +179,7 @@ export function runEngine(input: EngineInput): Review {
     ...(input.parentId ? { parentId: input.parentId } : {}),
     ...(input.replyFrom !== undefined ? { replyFrom: input.replyFrom } : {}),
     ...(input.replies ? { replies: input.replies } : {}),
+    ...(conflicts.length ? { conflicts } : {}),
   };
   return applyTemplate(base, base.template);
 }

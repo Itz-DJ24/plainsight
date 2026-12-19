@@ -36,11 +36,11 @@ export default function Landing() {
                 <Link href="/app" className="inline-flex h-[52px] items-center gap-2.5 rounded-xl bg-peach px-6 text-base font-bold text-night no-underline hover:bg-[#ffc4a8] hover:text-night">
                   Start a review <Icon name="arrow" strokeWidth={2.2} />
                 </Link>
-                <Link href="/app?sample=bakery" className="inline-flex h-[52px] items-center rounded-xl border border-[#4a3f63] px-[22px] text-base font-semibold text-white no-underline hover:bg-night-2 hover:text-white">
-                  See a sample review
+                <Link href="/app?demo=1" className="inline-flex h-[52px] items-center rounded-xl border border-[#4a3f63] px-[22px] text-base font-semibold text-white no-underline hover:bg-night-2 hover:text-white">
+                  See it in 60 seconds
                 </Link>
               </div>
-              <span className="flex items-center gap-2 text-sm text-soft"><Icon name="lock" size={16} className="text-lav" />No account. Reviews are saved only in your browser.</span>
+              <span className="flex items-center gap-2 text-sm text-soft"><Icon name="lock" size={16} className="text-lav" />No account. Reviews are saved only in your browser. The demo runs a sample request and a sample client reply.</span>
             </div>
             <figure className="m-0 flex flex-col gap-3.5 rounded-[20px] bg-paper p-6 text-ink shadow-[0_30px_80px_rgba(0,0,0,0.45)]">
               <figcaption className="flex flex-wrap items-center justify-between gap-3 text-[13px] font-semibold text-muted">

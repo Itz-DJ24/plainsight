@@ -11,6 +11,7 @@ import { getReview, getReviews, getSelection, getSettings, saveReview, saveSelec
 import { AppShell, MobileTabs, StepsBar, stepHref, type Step } from "./AppShell";
 import { Chip, CoverageBar, Eyebrow, Icon, Quote, TONE, btnClass, type Tone } from "./ui";
 import { WhyContent, WhyOverlay, type Selected } from "./WhyPanel";
+import { QuotePanel, ScopePanel, ShareRow } from "./Extras";
 
 export const SAMPLES = {
   bakery:
@@ -77,6 +78,7 @@ export default function Workspace() {
   const idParam = params.get("id");
   const sample = params.get("sample") as keyof typeof SAMPLES | null;
   const isNew = params.get("new");
+  const demo = params.get("demo");
 
   const [hydrated, setHydrated] = useState(false);
   const [review, setReview] = useState<Review | null>(null);
@@ -127,6 +129,51 @@ export default function Workspace() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hydrated, sample]);
+
+  // "See it in 60 seconds": run the sample, apply the sample reply, land on version 2.
+  const [demoStage, setDemoStage] = useState<string | null>(null);
+  useEffect(() => {
+    if (!hydrated || !demo || loading) return;
+    router.replace("/app");
+    void (async () => {
+      setError(null);
+      setLoading(true);
+      try {
+        setDemoStage("Reviewing the bakery request…");
+        const r1 = await fetch("/api/review", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: SAMPLES.bakery, mask: settings.mask, mode: settings.mode }) });
+        const v1 = await r1.json();
+        if (!r1.ok) throw new Error(v1.error ?? "Something went wrong.");
+        saveReview(v1 as Review);
+        setDemoStage("Applying the client's reply…");
+        const r2 = await fetch("/api/reply", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ version: { id: v1.id, text: v1.text, template: v1.template, version: 1 }, reply: SAMPLE_REPLY, mask: settings.mask, mode: settings.mode }),
+        });
+        const v2 = await r2.json();
+        if (!r2.ok) throw new Error(v2.error ?? "Something went wrong.");
+        saveReview(v2 as Review);
+        setReview(v2 as Review);
+        router.push(stepHref("review", (v2 as Review).id));
+      } catch (e) {
+        setError((e as Error).message || "Could not reach the server. Check your connection and try again.");
+      } finally {
+        setDemoStage(null);
+        setLoading(false);
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hydrated, demo]);
+
+  const onSign = useCallback(
+    (signed: boolean) => {
+      if (!review) return;
+      const next = { ...review, signedAt: signed ? new Date().toISOString() : undefined };
+      saveReview(next);
+      setReview(next);
+    },
+    [review],
+  );
 
   const onEdit = useCallback(
     (item: Item, value: string | null) => {
@@ -207,11 +254,16 @@ export default function Workspace() {
       mobileTabs={<MobileTabs active={step} id={id} />}
       bottom={<MobileBottom step={step} review={review} loading={loading} text={text} onRun={() => run(text)} />}
     >
+      {demoStage && (
+        <div role="status" className="mx-4 mt-4 flex items-center gap-2.5 rounded-[14px] border border-violet bg-violet-soft px-4 py-3 text-sm font-semibold text-violet lg:mx-8">
+          <Icon name="info" size={17} /> Demo: {demoStage}
+        </div>
+      )}
       {step === "paste" && (
         <PasteStep text={text} setText={setText} settings={settings} loading={loading} error={error} onRun={() => run(text)} />
       )}
       {step === "review" && review && <ReviewStep review={review} onSelect={setSelected} onTemplate={onTemplate} />}
-      {step === "brief" && review && <BriefStep review={review} selected={selected} onSelect={setSelected} onEdit={onEdit} />}
+      {step === "brief" && review && <BriefStep review={review} selected={selected} onSelect={setSelected} onEdit={onEdit} onSign={onSign} settings={settings} />}
       {step === "questions" && review && <QuestionsStep review={review} onReply={onReply} loading={loading} error={error} />}
       {step !== "brief" && <WhyOverlay review={review!} selected={selected} onClose={() => setSelected(null)} onEdit={onEdit} />}
       {step === "brief" && (
@@ -510,7 +562,16 @@ function VersionBanner({ review }: { review: Review }) {
   const saved = review.parentId ? getReview(review.parentId) : null;
   // Compare under the same project type, so the numbers line up.
   const parent = saved ? applyTemplate(saved, review.template ?? "website") : null;
-  if (!review.version || review.version < 2) return null;
+  if (!review.version || review.version < 2) {
+    if (!review.conflicts?.length) return null;
+    return (
+      <section aria-label="Conflicting answers" className="flex flex-col gap-1 rounded-[14px] border border-warn/30 bg-warn-bg px-4 py-3 lg:rounded-2xl lg:px-[22px]">
+        {review.conflicts.map((c, n) => (
+          <span key={n} className="text-[13px] font-semibold text-warn">Two different {c.label.toLowerCase()}s: “{c.beforeQuote}” and “{c.afterQuote}”. The later one is used — ask the client which is right.</span>
+        ))}
+      </section>
+    );
+  }
   const tpl = TEMPLATES[review.template ?? "website"];
   const closed = parent ? tpl.decisions.filter((d) => parent.coverage.byDecision[d.id] !== "confirmed" && review.coverage.byDecision[d.id] === "confirmed") : [];
   return (
@@ -521,6 +582,12 @@ function VersionBanner({ review }: { review: Review }) {
         {parent && <Link href={stepHref("review", parent.id)} className="text-[13px] font-semibold">See version {review.version - 1}</Link>}
       </div>
       {closed.length > 0 && <span className="text-[13px] text-ink">Now answered: {closed.map((d) => d.short).join(" · ")}</span>}
+      {(review.conflicts ?? []).map((c, n) => (
+        <span key={n} className="flex items-start gap-1.5 text-[13px] font-semibold text-warn">
+          <Icon name="alert" size={15} strokeWidth={2} className="mt-0.5 shrink-0" />
+          {c.label} changed: “{c.beforeQuote}” → “{c.afterQuote}”. The latest answer is used — confirm with the client if unsure.
+        </span>
+      ))}
     </section>
   );
 }
@@ -651,7 +718,7 @@ function Collapsible({ tone, n, preview, children, defaultOpen }: { tone: Tone; 
   );
 }
 
-function BriefStep({ review, selected, onSelect, onEdit }: { review: Review; selected: Selected; onSelect: (s: Selected) => void; onEdit: (i: Item, v: string | null) => void }) {
+function BriefStep({ review, selected, onSelect, onEdit, onSign, settings }: { review: Review; selected: Selected; onSelect: (s: Selected) => void; onEdit: (i: Item, v: string | null) => void; onSign: (signed: boolean) => void; settings: Settings }) {
   const conf = review.items.filter((i) => i.status === "confirmed" || i.edited);
   const unc = review.items.filter((i) => i.status === "unclear" && !i.edited);
   const tpl = TEMPLATES[review.template ?? "website"];
@@ -676,6 +743,7 @@ function BriefStep({ review, selected, onSelect, onEdit }: { review: Review; sel
   const client = review.items.find((i) => i.label === "Client");
   return (
     <div className="grid gap-6 p-4 xl:grid-cols-[minmax(0,1fr)_400px] lg:px-8 lg:pt-6 lg:pb-7">
+      <div className="flex min-w-0 flex-col gap-6">
       <article className="flex min-w-0 flex-col gap-2.5 lg:gap-3.5 lg:rounded-2xl lg:border lg:border-line lg:bg-white lg:p-6">
         <header className="flex flex-wrap items-start justify-between gap-4 px-1 lg:px-0">
           <div className="flex min-w-0 flex-col gap-1">
@@ -710,6 +778,8 @@ function BriefStep({ review, selected, onSelect, onEdit }: { review: Review; sel
           <Icon name="download" size={16} strokeWidth={2} />Download brief (.md)
         </button>
       </article>
+      <div className="no-print flex flex-col gap-6"><QuotePanel review={review} /><ScopePanel review={review} onSign={onSign} settings={settings} /></div>
+      </div>
       <aside aria-label="Why this label?" className="hidden self-start rounded-2xl border border-line bg-white p-[22px] shadow-[0_18px_40px_rgba(36,28,56,0.10)] xl:block">
         <WhyContent review={review} selected={current} onEdit={onEdit} />
       </aside>
@@ -845,8 +915,11 @@ function QuestionsStep({ review, onReply, loading, error }: { review: Review; on
           <button type="button" disabled={!chosen.length} onClick={() => copy("msg", msg)} className={btnClass("primary")}><Icon name={copied === "msg" ? "check" : "copy"} size={17} strokeWidth={2} />{copied === "msg" ? "Copied" : "Copy message"}</button>
           <button type="button" onClick={() => copy("md", questionsMarkdown(chosen))} className={btnClass("ghost")}><Icon name={copied === "md" ? "check" : "file"} size={17} strokeWidth={2} />{copied === "md" ? "Copied" : "Copy Markdown"}</button>
         </div>
+        <ShareRow review={review} message={msg} questions={chosen} />
+        <span className="text-xs leading-snug text-muted">The answer link opens a page where the client types answers and sends them back to you. Nothing is stored on a server.</span>
         <Link href={stepHref("brief", review.id)} className="flex h-11 items-center justify-center gap-2 text-sm font-semibold no-underline"><Icon name="back" size={16} strokeWidth={2} />Back to brief</Link>
       </aside>
+      <div className="flex flex-col gap-2 lg:hidden"><ShareRow review={review} message={msg} questions={chosen} /></div>
       <div className="lg:col-span-2"><ReplyPanel review={review} onReply={onReply} loading={loading} error={error} /></div>
     </div>
   );
