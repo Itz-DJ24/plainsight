@@ -17,7 +17,7 @@ Team **HighXSociety** (Divjot Singh, Sanskriti Arya) built it for the TryHacking
 
 ## Try it in two minutes
 
-0. Fastest: on the home page click **See it in 60 seconds**. It runs the sample request and the sample client reply, and opens version 2.
+0. Fastest: on the home page, type in the **Try it here** box (it checks as you type), or click **See it in 60 seconds**. It runs the sample request and the sample client reply, and opens version 2.
 1. Open the app and click **Start a review**.
 2. Click **Bakery website**, then **Run review**. You should see 3 answered, 3 unclear and 4 missing out of 10.
 3. Open **Questions** and click **Use sample reply**, then **Update brief**. Version 2 shows 10 of 10 answered, with each new quote tagged *from reply*.
@@ -39,6 +39,7 @@ Reviews and settings are saved in your browser only. There is no account and no 
 | **Client answer loop** (new) | Paste the client's reply to create version 2, 3 and so on. The request and replies are checked together. Quotes from the reply are tagged, a clearer later answer settles an earlier Unclear item, "can wait for phase 2" becomes *Confirmed, not in this version*, and a banner shows what changed. |
 | **Project-type templates** (new) | Website (10 decisions), Mobile app (12), Logo & branding (9), E-commerce (13), each with its own decision names and questions. The type is detected by code. Switching it re-scores the same checked items in the browser. |
 | **Hindi / Hinglish** (new) | Language detection, Hinglish hedge, vague and deadline words (*shayad*, *jaldi*, *agle hafte tak*…), Devanagari digits and `।` sentence ends, Hindi basics, and a Hinglish client message |
+| Landing page playground | The home page runs the rules engine in the browser: type or pick a sample and see Confirmed / Unclear / Missing, the decision strip and the top questions update as you type. One click runs the answer loop, switches the project type or loads Hinglish, and **Open full review** carries the result into the app. |
 | 60-second demo | One click on the home page runs the request → reply → version 2 journey |
 | WhatsApp sharing | Send the client message, the quote or a change request as a ready WhatsApp message |
 | Conflict flags | When a reply changes a confirmed date or budget, version 2 shows *old → new*. A single request with two different dates or budgets is flagged too. Unit prices ("₹500 each") are never taken as the budget. |
@@ -91,6 +92,8 @@ lib/quote.ts             quote helper (priced lines, terms, budget check)
 lib/scope.ts             scope tracker comparison, client answer link encode/decode
 lib/store.ts             browser storage + migration
 app/answer/               client-facing answer page
+components/Landing.tsx   home page with the in-browser playground
+lib/samples.ts           sample requests and the sample client reply
 components/              app shell, steps, template bar, version banner, reply panel, Why panel, quote/scope/share (Extras.tsx)
 tests/                   48 tests
 ```
